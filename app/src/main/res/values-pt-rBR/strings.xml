@@ -577,4 +577,24 @@
     <string name="settings_client_certificate_active">Apresentando “%1$s” do armazenamento de credenciais do Android quando o servidor solicita um certificado de cliente.</string>
     <string name="settings_client_certificate_change">Alterar</string>
     <string name="settings_client_certificate_remove">Remover</string>
+    <string name="settings_updates">Atualizações</string>
+    <string name="settings_update_check">Verificar atualizações</string>
+    <string name="settings_update_checking">Verificando lançamentos no GitHub…</string>
+    <string name="settings_update_up_to_date">Atualizado</string>
+    <string name="settings_update_available">Atualização disponível (v%1$s)</string>
+    <string name="settings_update_available_summary">Toque para ver as notas e instalar</string>
+    <string name="settings_update_downloading">Baixando v%1$s…</string>
+    <string name="settings_update_install">Instalar v%1$s</string>
+    <string name="settings_update_ready_summary">Download concluído · toque para instalar</string>
+    <string name="settings_update_error">Não foi possível verificar · toque para tentar novamente</string>
+    <string name="settings_update_auto">Notificações de atualização</string>
+    <string name="settings_update_auto_summary">Verificar diariamente e avisar quando houver nova versão</string>
+    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_size">Tamanho: %1$s</string>
+    <string name="settings_update_no_notes">Uma nova versão está pronta para instalar.</string>
+    <string name="settings_update_download_install">Baixar e instalar</string>
+    <string name="update_notification_channel">Atualizações do app</string>
+    <string name="update_notification_channel_desc">Notifica quando há uma nova versão do Downtify disponível</string>
+    <string name="update_notification_title">Downtify v%1$s disponível</string>
+    <string name="update_notification_body">Abra as Configurações para baixar e instalar a atualização.</string>
 </resources>

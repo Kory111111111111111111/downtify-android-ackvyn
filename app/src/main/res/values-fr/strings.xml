@@ -577,4 +577,24 @@
     <string name="settings_client_certificate_active">Présentation de «\u00A0%1$s\u00A0» depuis le stockage des identifiants d’Android lorsque le serveur demande un certificat client.</string>
     <string name="settings_client_certificate_change">Changer</string>
     <string name="settings_client_certificate_remove">Retirer</string>
+    <string name="settings_updates">Mises à jour</string>
+    <string name="settings_update_check">Rechercher des mises à jour</string>
+    <string name="settings_update_checking">Vérification sur GitHub…</string>
+    <string name="settings_update_up_to_date">À jour</string>
+    <string name="settings_update_available">Mise à jour disponible (v%1$s)</string>
+    <string name="settings_update_available_summary">Appuyer pour voir les notes et installer</string>
+    <string name="settings_update_downloading">Téléchargement de v%1$s…</string>
+    <string name="settings_update_install">Installer v%1$s</string>
+    <string name="settings_update_ready_summary">Téléchargement terminé · appuyer pour installer</string>
+    <string name="settings_update_error">Échec de la vérification · appuyer pour réessayer</string>
+    <string name="settings_update_auto">Notifications de mise à jour</string>
+    <string name="settings_update_auto_summary">Vérifier chaque jour si une nouvelle version est disponible</string>
+    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_size">Taille : %1$s</string>
+    <string name="settings_update_no_notes">Une nouvelle version est prête à être installée.</string>
+    <string name="settings_update_download_install">Télécharger et installer</string>
+    <string name="update_notification_channel">Mises à jour de l’application</string>
+    <string name="update_notification_channel_desc">Prévient lorsqu’une nouvelle version de Downtify est disponible</string>
+    <string name="update_notification_title">Downtify v%1$s disponible</string>
+    <string name="update_notification_body">Ouvrez les Paramètres pour télécharger et installer la mise à jour.</string>
 </resources>

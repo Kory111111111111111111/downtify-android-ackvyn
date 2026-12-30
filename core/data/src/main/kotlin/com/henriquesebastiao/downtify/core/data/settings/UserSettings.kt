@@ -44,6 +44,8 @@ data class UserSettings(
     /** Persisted SAF tree for offline media, or null for Android/media/<package>. */
     val offlineDirectoryUri: String? = null,
     val readAhead: ReadAheadPolicy = ReadAheadPolicy(),
+    /** Periodically check GitHub releases and notify when a newer APK is available. */
+    val autoCheckUpdates: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_OFFLINE_LIMIT = 8_000_000_000L

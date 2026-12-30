@@ -563,4 +563,24 @@
     <string name="settings_client_certificate_active">Sunucu bir istemci sertifikası istediğinde Android kimlik bilgisi deposundan “%1$s” sunuluyor.</string>
     <string name="settings_client_certificate_change">Değiştir</string>
     <string name="settings_client_certificate_remove">Kaldır</string>
+    <string name="settings_updates">Güncellemeler</string>
+    <string name="settings_update_check">Güncellemeleri denetle</string>
+    <string name="settings_update_checking">GitHub sürümleri denetleniyor…</string>
+    <string name="settings_update_up_to_date">Güncel</string>
+    <string name="settings_update_available">Güncelleme mevcut (v%1$s)</string>
+    <string name="settings_update_available_summary">Notları görmek ve yüklemek için dokunun</string>
+    <string name="settings_update_downloading">v%1$s indiriliyor…</string>
+    <string name="settings_update_install">v%1$s yükle</string>
+    <string name="settings_update_ready_summary">İndirme tamamlandı · yüklemek için dokunun</string>
+    <string name="settings_update_error">Denetlenemedi · yeniden denemek için dokunun</string>
+    <string name="settings_update_auto">Güncelleme bildirimleri</string>
+    <string name="settings_update_auto_summary">Günlük denetle ve yeni sürüm çıktığında bildir</string>
+    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_size">İndirme boyutu: %1$s</string>
+    <string name="settings_update_no_notes">Yeni bir sürüm yüklemeye hazır.</string>
+    <string name="settings_update_download_install">İndir ve yükle</string>
+    <string name="update_notification_channel">Uygulama güncellemeleri</string>
+    <string name="update_notification_channel_desc">Yeni bir Downtify sürümü çıktığında bildirir</string>
+    <string name="update_notification_title">Downtify v%1$s mevcut</string>
+    <string name="update_notification_body">Güncellemeyi indirip yüklemek için Ayarlar’ı açın.</string>
 </resources>

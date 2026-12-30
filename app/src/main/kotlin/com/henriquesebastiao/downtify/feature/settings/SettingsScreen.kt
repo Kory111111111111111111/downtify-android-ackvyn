@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,6 +89,9 @@ import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.RowAction
 import com.henriquesebastiao.downtify.ui.common.chooseClientCertificate
+import com.henriquesebastiao.downtify.update.ReleaseInfo
+import com.henriquesebastiao.downtify.update.UpdateState
+import java.io.File
 import kotlin.math.roundToInt
 
 @Composable
@@ -101,6 +105,32 @@ fun SettingsRoute(
     val context = LocalContext.current
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { viewModel.setOfflineDirectory(it.toString()) }
+    }
+    var pendingInstallFile by rememberSaveable { mutableStateOf<String?>(null) }
+    val installPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val path = pendingInstallFile
+        pendingInstallFile = null
+        if (path != null && viewModel.canInstallUpdates()) {
+            runCatching { context.startActivity(viewModel.installIntent(File(path))) }
+        }
+    }
+    fun installApk(apkFile: File) {
+        if (viewModel.canInstallUpdates()) {
+            runCatching { context.startActivity(viewModel.installIntent(apkFile)) }
+        } else {
+            pendingInstallFile = apkFile.absolutePath
+            runCatching { installPermLauncher.launch(viewModel.unknownSourcesIntent()) }
+        }
+    }
+    var autoInstallOnReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.updateState) {
+        val ready = state.updateState as? UpdateState.ReadyToInstall
+        if (ready != null && autoInstallOnReady) {
+            autoInstallOnReady = false
+            installApk(ready.apkFile)
+        }
     }
     SettingsScreen(
         state = state,
@@ -137,6 +167,13 @@ fun SettingsRoute(
             onOpenWeb = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, state.baseUrl.toUri())) }
             },
+            onCheckForUpdates = viewModel::checkForUpdates,
+            onDownloadUpdate = { release ->
+                autoInstallOnReady = true
+                viewModel.downloadUpdate(release)
+            },
+            onInstallUpdate = ::installApk,
+            onAutoCheckUpdates = viewModel::setAutoCheckUpdates,
         ),
         modifier = modifier,
     )
@@ -166,6 +203,10 @@ data class SettingsActions(
     val onClearClientCertificate: () -> Unit = {},
     val onUnpair: () -> Unit = {},
     val onOpenWeb: () -> Unit = {},
+    val onCheckForUpdates: () -> Unit = {},
+    val onDownloadUpdate: (ReleaseInfo) -> Unit = {},
+    val onInstallUpdate: (File) -> Unit = {},
+    val onAutoCheckUpdates: (Boolean) -> Unit = {},
 )
 
 private enum class SettingsDialog {
@@ -177,6 +218,7 @@ private enum class SettingsDialog {
     StreamCache,
     ClientCertificate,
     Unpair,
+    UpdateAvailable,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -213,6 +255,9 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
 
             GroupTitle(stringResource(R.string.settings_appearance))
             GroupedList(appearanceRows(state, actions) { dialog = it })
+
+            GroupTitle(stringResource(R.string.settings_updates))
+            GroupedList(updateRows(state, actions) { dialog = it })
 
             GroupTitle(stringResource(R.string.settings_about))
             GroupedList(
@@ -305,6 +350,20 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             onSelect = actions.onReadAhead,
             onDismiss = { dialog = null },
         )
+
+        SettingsDialog.UpdateAvailable -> {
+            val release = (state.updateState as? UpdateState.Available)?.release
+            if (release != null) {
+                UpdateAvailableDialog(
+                    release = release,
+                    onDownload = {
+                        dialog = null
+                        actions.onDownloadUpdate(release)
+                    },
+                    onDismiss = { dialog = null },
+                )
+            }
+        }
 
         SettingsDialog.StreamCache -> CacheLimitDialog(
             state.settings.readAhead.cacheMb,
@@ -796,6 +855,137 @@ private val ThemeMode.label: Int
         ThemeMode.Dark -> R.string.settings_theme_dark
         ThemeMode.Light -> R.string.settings_theme_light
     }
+
+@Composable
+private fun updateRows(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    openDialog: (SettingsDialog) -> Unit,
+): List<GroupedRow> {
+    val update = state.updateState
+    val (title, summary, values, icon, onClick) = when (update) {
+        UpdateState.Idle -> UpdateRowSpec(
+            title = stringResource(R.string.settings_update_check),
+            summary = stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
+            values = listOf(BuildConfig.VERSION_NAME),
+            icon = DowntifyIcons.Refresh,
+            onClick = actions.onCheckForUpdates,
+        )
+        UpdateState.Checking -> UpdateRowSpec(
+            title = stringResource(R.string.settings_update_check),
+            summary = stringResource(R.string.settings_update_checking),
+            values = emptyList(),
+            icon = DowntifyIcons.Refresh,
+            onClick = {},
+        )
+        is UpdateState.UpToDate -> UpdateRowSpec(
+            title = stringResource(R.string.settings_update_up_to_date),
+            summary = stringResource(R.string.settings_app_version, update.currentVersion),
+            values = listOf(update.currentVersion),
+            icon = DowntifyIcons.CheckCircle,
+            onClick = actions.onCheckForUpdates,
+        )
+        is UpdateState.Available -> UpdateRowSpec(
+            title = stringResource(R.string.settings_update_available, update.release.version),
+            summary = stringResource(R.string.settings_update_available_summary),
+            values = listOf(update.release.version),
+            icon = DowntifyIcons.Downloads,
+            onClick = { openDialog(SettingsDialog.UpdateAvailable) },
+        )
+        is UpdateState.Downloading -> {
+            val pct = if (update.progress >= 0f) "${(update.progress * 100).roundToInt()}%" else ""
+            UpdateRowSpec(
+                title = stringResource(R.string.settings_update_downloading, update.release.version),
+                summary = if (pct.isNotEmpty()) pct else stringResource(R.string.settings_update_checking),
+                values = listOfNotNull(pct.takeIf { it.isNotEmpty() }),
+                icon = DowntifyIcons.Downloads,
+                onClick = {},
+            )
+        }
+        is UpdateState.ReadyToInstall -> UpdateRowSpec(
+            title = stringResource(R.string.settings_update_install, update.release.version),
+            summary = stringResource(R.string.settings_update_ready_summary),
+            values = listOf(update.release.version),
+            icon = DowntifyIcons.DownloadsFilled,
+            onClick = { actions.onInstallUpdate(update.apkFile) },
+        )
+        is UpdateState.Error -> UpdateRowSpec(
+            title = stringResource(R.string.settings_update_check),
+            summary = stringResource(R.string.settings_update_error),
+            values = emptyList(),
+            icon = DowntifyIcons.Warning,
+            onClick = actions.onCheckForUpdates,
+        )
+    }
+
+    return listOf(
+        GroupedRow(
+            title = title,
+            summary = summary,
+            summaryValues = values,
+            icon = icon,
+            enabled = update !is UpdateState.Checking && update !is UpdateState.Downloading,
+            action = RowAction.Click(onClick),
+        ),
+        GroupedRow(
+            title = stringResource(R.string.settings_update_auto),
+            summary = stringResource(R.string.settings_update_auto_summary),
+            icon = DowntifyIcons.Refresh,
+            action = RowAction.Toggle(state.settings.autoCheckUpdates, actions.onAutoCheckUpdates),
+        ),
+    )
+}
+
+private data class UpdateRowSpec(
+    val title: String,
+    val summary: String,
+    val values: List<String>,
+    val icon: Int,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun UpdateAvailableDialog(
+    release: ReleaseInfo,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_update_dialog_title, release.version)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                if (release.apkSizeBytes > 0) {
+                    Text(
+                        withDataValues(
+                            stringResource(R.string.settings_update_size, formatBytes(release.apkSizeBytes)),
+                            listOf(formatBytes(release.apkSizeBytes)),
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    release.releaseNotes.ifBlank { stringResource(R.string.settings_update_no_notes) },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDownload, enabled = release.apkUrl != null) {
+                Text(stringResource(R.string.settings_update_download_install))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
 
 @PhonePreviews
 @Composable

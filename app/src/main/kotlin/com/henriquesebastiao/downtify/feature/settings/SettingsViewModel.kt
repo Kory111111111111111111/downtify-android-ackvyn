@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.settings
 
+import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
@@ -14,7 +16,13 @@ import com.henriquesebastiao.downtify.core.model.NormalizationLevel
 import com.henriquesebastiao.downtify.core.model.StreamFormat
 import com.henriquesebastiao.downtify.core.model.StreamQuality
 import com.henriquesebastiao.downtify.core.model.Transcoding
+import com.henriquesebastiao.downtify.update.AppUpdateManager
+import com.henriquesebastiao.downtify.update.ReleaseInfo
+import com.henriquesebastiao.downtify.update.UpdateScheduler
+import com.henriquesebastiao.downtify.update.UpdateState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,22 +45,25 @@ data class SettingsUiState(
     val offlineDirectory: String = "",
     val locationChange: OfflineLocationChange = OfflineLocationChange.Idle,
     val clientCertificate: String? = null,
+    val updateState: UpdateState = UpdateState.Idle,
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val server: ServerRepository,
     private val settings: SettingsRepository,
     private val offline: OfflineRepository,
+    private val updateManager: AppUpdateManager,
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = combine(
         combine(server.session, server.clientCertificate, ::Pair),
-        server.serverInfo,
-        server.connection,
+        combine(server.serverInfo, server.connection, ::Pair),
         settings.settings,
         combine(offline.state, offline.locationChange, ::Pair),
-    ) { (session, clientCert), info, connection, prefs, (offlineState, locationChange) ->
+        updateManager.state,
+    ) { (session, clientCert), (info, connection), prefs, (offlineState, locationChange), updateState ->
         val transcoding = info?.capabilities?.transcoding ?: Transcoding()
         SettingsUiState(
             serverName = session?.serverName.orEmpty().ifBlank { info?.name.orEmpty() },
@@ -69,6 +80,7 @@ class SettingsViewModel @Inject constructor(
             offlineDirectory = offline.locationLabel(),
             locationChange = locationChange,
             clientCertificate = clientCert,
+            updateState = updateState,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
@@ -91,6 +103,15 @@ class SettingsViewModel @Inject constructor(
     fun setReadAhead(tracks: Int) = launch { settings.setReadAhead(tracks) }
     fun setStreamCacheMb(mb: Int) = launch { settings.setStreamCacheMb(mb) }
     fun setReadAheadMobile(enabled: Boolean) = launch { settings.setReadAheadMobile(enabled) }
+    fun setAutoCheckUpdates(enabled: Boolean) = launch {
+        settings.setAutoCheckUpdates(enabled)
+        if (enabled) UpdateScheduler.schedule(appContext) else UpdateScheduler.cancel(appContext)
+    }
+    fun checkForUpdates() = launch { updateManager.checkForUpdate() }
+    fun downloadUpdate(release: ReleaseInfo) = launch { updateManager.downloadUpdate(release) }
+    fun canInstallUpdates(): Boolean = updateManager.canRequestPackageInstalls()
+    fun installIntent(apkFile: File): Intent = updateManager.buildInstallIntent(apkFile)
+    fun unknownSourcesIntent(): Intent = updateManager.openUnknownSourcesSettingsIntent()
     fun setClientCertificate(alias: String?) = launch {
         server.setClientCertificate(alias)
         server.refresh()

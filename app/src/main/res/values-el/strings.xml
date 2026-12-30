@@ -563,4 +563,24 @@
     <string name="settings_client_certificate_active">Παρουσίαση του «%1$s» από τον χώρο αποθήκευσης διαπιστευτηρίων του Android όταν ο διακομιστής ζητά πιστοποιητικό πελάτη.</string>
     <string name="settings_client_certificate_change">Αλλαγή</string>
     <string name="settings_client_certificate_remove">Αφαίρεση</string>
+    <string name="settings_updates">Ενημερώσεις</string>
+    <string name="settings_update_check">Έλεγχος για ενημερώσεις</string>
+    <string name="settings_update_checking">Έλεγχος εκδόσεων GitHub…</string>
+    <string name="settings_update_up_to_date">Ενημερωμένο</string>
+    <string name="settings_update_available">Διαθέσιμη ενημέρωση (v%1$s)</string>
+    <string name="settings_update_available_summary">Πατήστε για σημειώσεις έκδοσης και εγκατάσταση</string>
+    <string name="settings_update_downloading">Λήψη v%1$s…</string>
+    <string name="settings_update_install">Εγκατάσταση v%1$s</string>
+    <string name="settings_update_ready_summary">Η λήψη ολοκληρώθηκε · πατήστε για εγκατάσταση</string>
+    <string name="settings_update_error">Αποτυχία ελέγχου · πατήστε για επανάληψη</string>
+    <string name="settings_update_auto">Ειδοποιήσεις ενημερώσεων</string>
+    <string name="settings_update_auto_summary">Καθημερινός έλεγχος για νέες εκδόσεις</string>
+    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_size">Μέγεθος λήψης: %1$s</string>
+    <string name="settings_update_no_notes">Μια νέα έκδοση είναι έτοιμη για εγκατάσταση.</string>
+    <string name="settings_update_download_install">Λήψη &amp; εγκατάσταση</string>
+    <string name="update_notification_channel">Ενημερώσεις εφαρμογής</string>
+    <string name="update_notification_channel_desc">Ειδοποιεί όταν υπάρχει νέα έκδοση του Downtify</string>
+    <string name="update_notification_title">Διαθέσιμο το Downtify v%1$s</string>
+    <string name="update_notification_body">Ανοίξτε τις Ρυθμίσεις για λήψη και εγκατάσταση.</string>
 </resources>

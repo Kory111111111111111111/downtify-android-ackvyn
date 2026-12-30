@@ -15,6 +15,7 @@ import coil3.request.crossfade
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
 import com.henriquesebastiao.downtify.core.network.di.DefaultClient
+import com.henriquesebastiao.downtify.update.UpdateScheduler
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -44,6 +45,7 @@ class DowntifyApplication :
         Cast.getSingletonInstance(this).initialize()
         syncCoordinator.start()
         offline.start()
+        UpdateScheduler.schedule(this)
     }
 
     /** Covers load through the app's OkHttp client, so they carry the device token. */

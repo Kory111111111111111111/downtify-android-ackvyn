@@ -1,6 +1,7 @@
 <resources>
     <string name="widget_compact_name">Downtify compact player</string>
     <string name="widget_expanded_name">Downtify player</string>
+    <string name="widget_cover_name">Downtify cover art</string>
     <string name="widget_description">Control Downtify playback from your home screen</string>
     <string name="widget_empty_title">Downtify</string>
     <string name="widget_empty_artist">Choose something to play</string>

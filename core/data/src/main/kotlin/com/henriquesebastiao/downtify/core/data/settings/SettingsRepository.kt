@@ -45,6 +45,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
                 prefs[STREAM_CACHE_MB] ?: defaults.readAhead.cacheMb,
                 prefs[READ_AHEAD_MOBILE] ?: defaults.readAhead.mobile,
             ).normalized(),
+            autoCheckUpdates = prefs[AUTO_CHECK_UPDATES] ?: defaults.autoCheckUpdates,
         )
     }
 
@@ -126,6 +127,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[READ_AHEAD_MOBILE] = enabled }
     }
 
+    suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        store.edit { it[AUTO_CHECK_UPDATES] = enabled }
+    }
+
     /** A stable id for this install, sent as the WebSocket's `client_id`. */
     suspend fun clientId(): String {
         store.data.first()[CLIENT_ID]?.let { return it }
@@ -157,5 +162,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val READ_AHEAD = intPreferencesKey("read_ahead_tracks")
         val STREAM_CACHE_MB = intPreferencesKey("stream_cache_mb")
         val READ_AHEAD_MOBILE = booleanPreferencesKey("read_ahead_mobile")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
     }
 }

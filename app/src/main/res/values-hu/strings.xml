@@ -563,4 +563,24 @@
     <string name="settings_client_certificate_active">A(z) „%1$s” bemutatása az Android hitelesítőadat-tárából, amikor a szerver ügyféltanúsítványt kér.</string>
     <string name="settings_client_certificate_change">Módosítás</string>
     <string name="settings_client_certificate_remove">Eltávolítás</string>
+    <string name="settings_updates">Frissítések</string>
+    <string name="settings_update_check">Frissítések keresése</string>
+    <string name="settings_update_checking">GitHub kiadások ellenőrzése…</string>
+    <string name="settings_update_up_to_date">Naprakész</string>
+    <string name="settings_update_available">Frissítés érhető el (v%1$s)</string>
+    <string name="settings_update_available_summary">Koppints a részletekért és telepítésért</string>
+    <string name="settings_update_downloading">v%1$s letöltése…</string>
+    <string name="settings_update_install">v%1$s telepítése</string>
+    <string name="settings_update_ready_summary">Letöltés kész · koppints a telepítéshez</string>
+    <string name="settings_update_error">Sikertelen ellenőrzés · koppints az újrapróbálkozáshoz</string>
+    <string name="settings_update_auto">Frissítési értesítések</string>
+    <string name="settings_update_auto_summary">Napi ellenőrzés és értesítés új kiadásról</string>
+    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_size">Letöltési méret: %1$s</string>
+    <string name="settings_update_no_notes">Új kiadás áll készen a telepítésre.</string>
+    <string name="settings_update_download_install">Letöltés és telepítés</string>
+    <string name="update_notification_channel">Alkalmazásfrissítések</string>
+    <string name="update_notification_channel_desc">Értesít, ha új Downtify verzió érhető el</string>
+    <string name="update_notification_title">Elérhető a Downtify v%1$s</string>
+    <string name="update_notification_body">Nyisd meg a Beállításokat a letöltéshez és telepítéshez.</string>
 </resources>

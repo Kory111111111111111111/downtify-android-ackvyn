@@ -563,4 +563,24 @@
     <string name="settings_client_certificate_active">Представя „%1$s“ от хранилището за идентификационни данни на Android, когато сървърът поиска клиентски сертификат.</string>
     <string name="settings_client_certificate_change">Промени</string>
     <string name="settings_client_certificate_remove">Премахни</string>
+    <string name="settings_updates">Актуализации</string>
+    <string name="settings_update_check">Проверка за актуализации</string>
+    <string name="settings_update_checking">Проверка в GitHub…</string>
+    <string name="settings_update_up_to_date">Актуална версия</string>
+    <string name="settings_update_available">Налична актуализация (v%1$s)</string>
+    <string name="settings_update_available_summary">Докоснете за преглед и инсталиране</string>
+    <string name="settings_update_downloading">Изтегляне на v%1$s…</string>
+    <string name="settings_update_install">Инсталиране на v%1$s</string>
+    <string name="settings_update_ready_summary">Изтеглянето завърши · докоснете за инсталиране</string>
+    <string name="settings_update_error">Неуспешна проверка · докоснете за нов опит</string>
+    <string name="settings_update_auto">Известия за актуализации</string>
+    <string name="settings_update_auto_summary">Ежедневна проверка за нови версии</string>
+    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_size">Размер: %1$s</string>
+    <string name="settings_update_no_notes">Нова версия е готова за инсталиране.</string>
+    <string name="settings_update_download_install">Изтегли и инсталирай</string>
+    <string name="update_notification_channel">Актуализации на приложението</string>
+    <string name="update_notification_channel_desc">Известява при нова версия на Downtify</string>
+    <string name="update_notification_title">Наличен е Downtify v%1$s</string>
+    <string name="update_notification_body">Отворете Настройки, за да изтеглите и инсталирате.</string>
 </resources>

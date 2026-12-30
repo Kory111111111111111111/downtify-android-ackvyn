@@ -14,6 +14,8 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.database)
     implementation(libs.media3.cast)
+    implementation(libs.androidx.palette)
+    implementation(libs.material.color.utilities)
     implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.robolectric)

@@ -571,4 +571,24 @@
     <string name="settings_client_certificate_active">Presenting “%1$s” from Android’s credential storage when the server asks for a client certificate.</string>
     <string name="settings_client_certificate_change">Change</string>
     <string name="settings_client_certificate_remove">Remove</string>
+    <string name="settings_updates">Updates</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_update_checking">Checking GitHub releases…</string>
+    <string name="settings_update_up_to_date">Up to date</string>
+    <string name="settings_update_available">Update available (v%1$s)</string>
+    <string name="settings_update_available_summary">Tap to view release notes and install</string>
+    <string name="settings_update_downloading">Downloading v%1$s…</string>
+    <string name="settings_update_install">Install v%1$s</string>
+    <string name="settings_update_ready_summary">Download complete · tap to install</string>
+    <string name="settings_update_error">Could not check for updates · tap to retry</string>
+    <string name="settings_update_auto">Update notifications</string>
+    <string name="settings_update_auto_summary">Check daily and notify when a new release is available</string>
+    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_size">Download size: %1$s</string>
+    <string name="settings_update_no_notes">A new release is ready to install.</string>
+    <string name="settings_update_download_install">Download &amp; install</string>
+    <string name="update_notification_channel">App updates</string>
+    <string name="update_notification_channel_desc">Notifies when a newer Downtify release is available</string>
+    <string name="update_notification_title">Downtify v%1$s available</string>
+    <string name="update_notification_body">Open Settings to download and install the update.</string>
 </resources>

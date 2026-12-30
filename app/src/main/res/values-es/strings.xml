@@ -577,4 +577,24 @@
     <string name="settings_client_certificate_active">Se presenta «%1$s» del almacén de credenciales de Android cuando el servidor pide un certificado de cliente.</string>
     <string name="settings_client_certificate_change">Cambiar</string>
     <string name="settings_client_certificate_remove">Quitar</string>
+    <string name="settings_updates">Actualizaciones</string>
+    <string name="settings_update_check">Buscar actualizaciones</string>
+    <string name="settings_update_checking">Comprobando versiones en GitHub…</string>
+    <string name="settings_update_up_to_date">Actualizado</string>
+    <string name="settings_update_available">Actualización disponible (v%1$s)</string>
+    <string name="settings_update_available_summary">Toca para ver las notas e instalar</string>
+    <string name="settings_update_downloading">Descargando v%1$s…</string>
+    <string name="settings_update_install">Instalar v%1$s</string>
+    <string name="settings_update_ready_summary">Descarga completa · toca para instalar</string>
+    <string name="settings_update_error">No se pudo comprobar · toca para reintentar</string>
+    <string name="settings_update_auto">Notificaciones de actualización</string>
+    <string name="settings_update_auto_summary">Comprobar a diario y avisar cuando haya una nueva versión</string>
+    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_size">Tamaño: %1$s</string>
+    <string name="settings_update_no_notes">Hay una nueva versión lista para instalar.</string>
+    <string name="settings_update_download_install">Descargar e instalar</string>
+    <string name="update_notification_channel">Actualizaciones de la app</string>
+    <string name="update_notification_channel_desc">Avisa cuando hay una nueva versión de Downtify</string>
+    <string name="update_notification_title">Downtify v%1$s disponible</string>
+    <string name="update_notification_body">Abre Ajustes para descargar e instalar la actualización.</string>
 </resources>
