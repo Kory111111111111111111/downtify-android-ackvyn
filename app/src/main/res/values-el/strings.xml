@@ -331,7 +331,7 @@
     <string name="settings_dynamic_color">Χρήση χρωμάτων ταπετσαρίας</string>
     <string name="settings_dynamic_color_body">Material You αντί για το πράσινο του Downtify</string>
     <string name="settings_about">Σχετικά</string>
-    <string name="settings_app_version">Downtify για Android %1$s</string>
+    <string name="settings_app_version">Downtify (Ackvyn) %1$s</string>
     <string name="settings_server_api">Έκδοση API διακομιστή %1$d</string>
     <string name="settings_unpair">Αποσύνδεση</string>
     <string name="settings_unpair_body">Λήθη του κλειδιού αυτού του διακομιστή στο τηλέφωνο</string>
@@ -575,12 +575,12 @@
     <string name="settings_update_error">Αποτυχία ελέγχου · πατήστε για επανάληψη</string>
     <string name="settings_update_auto">Ειδοποιήσεις ενημερώσεων</string>
     <string name="settings_update_auto_summary">Καθημερινός έλεγχος για νέες εκδόσεις</string>
-    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_dialog_title">Downtify (Ackvyn) v%1$s</string>
     <string name="settings_update_size">Μέγεθος λήψης: %1$s</string>
     <string name="settings_update_no_notes">Μια νέα έκδοση είναι έτοιμη για εγκατάσταση.</string>
     <string name="settings_update_download_install">Λήψη &amp; εγκατάσταση</string>
     <string name="update_notification_channel">Ενημερώσεις εφαρμογής</string>
     <string name="update_notification_channel_desc">Ειδοποιεί όταν υπάρχει νέα έκδοση του Downtify</string>
-    <string name="update_notification_title">Διαθέσιμο το Downtify v%1$s</string>
+    <string name="update_notification_title">Διαθέσιμο το Downtify (Ackvyn) v%1$s</string>
     <string name="update_notification_body">Ανοίξτε τις Ρυθμίσεις για λήψη και εγκατάσταση.</string>
 </resources>

@@ -204,7 +204,7 @@ class AppUpdateManager @Inject constructor(
 
     companion object {
         const val LATEST_RELEASE_URL =
-            "https://api.github.com/repos/Kory111111111111111111/downtify-android-IOHWIS/releases/latest"
+            "https://api.github.com/repos/Kory111111111111111111/downtify-android-ackvyn/releases/latest"
         private const val USER_AGENT = "Downtify-Android"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val UPDATES_DIR = "updates"

@@ -331,7 +331,7 @@
     <string name="settings_dynamic_color">Háttérkép színeinek használata</string>
     <string name="settings_dynamic_color_body">Material You a Downtify-zöld helyett</string>
     <string name="settings_about">Névjegy</string>
-    <string name="settings_app_version">Downtify Androidra %1$s</string>
+    <string name="settings_app_version">Downtify (Ackvyn) %1$s</string>
     <string name="settings_server_api">Szerver API-verziója: %1$d</string>
     <string name="settings_unpair">Kijelentkezés</string>
     <string name="settings_unpair_body">A szerver kulcsának elfelejtése a telefonon</string>
@@ -575,12 +575,12 @@
     <string name="settings_update_error">Sikertelen ellenőrzés · koppints az újrapróbálkozáshoz</string>
     <string name="settings_update_auto">Frissítési értesítések</string>
     <string name="settings_update_auto_summary">Napi ellenőrzés és értesítés új kiadásról</string>
-    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_dialog_title">Downtify (Ackvyn) v%1$s</string>
     <string name="settings_update_size">Letöltési méret: %1$s</string>
     <string name="settings_update_no_notes">Új kiadás áll készen a telepítésre.</string>
     <string name="settings_update_download_install">Letöltés és telepítés</string>
     <string name="update_notification_channel">Alkalmazásfrissítések</string>
     <string name="update_notification_channel_desc">Értesít, ha új Downtify verzió érhető el</string>
-    <string name="update_notification_title">Elérhető a Downtify v%1$s</string>
+    <string name="update_notification_title">Elérhető a Downtify (Ackvyn) v%1$s</string>
     <string name="update_notification_body">Nyisd meg a Beállításokat a letöltéshez és telepítéshez.</string>
 </resources>

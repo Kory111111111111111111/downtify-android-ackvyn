@@ -331,7 +331,7 @@
     <string name="settings_dynamic_color">Duvar kâğıdı renklerini kullan</string>
     <string name="settings_dynamic_color_body">Downtify yeşili yerine Material You</string>
     <string name="settings_about">Hakkında</string>
-    <string name="settings_app_version">Android için Downtify %1$s</string>
+    <string name="settings_app_version">Downtify (Ackvyn) %1$s</string>
     <string name="settings_server_api">Sunucu API sürümü %1$d</string>
     <string name="settings_unpair">Çıkış yap</string>
     <string name="settings_unpair_body">Bu sunucunun anahtarını telefondan sil</string>
@@ -575,12 +575,12 @@
     <string name="settings_update_error">Denetlenemedi · yeniden denemek için dokunun</string>
     <string name="settings_update_auto">Güncelleme bildirimleri</string>
     <string name="settings_update_auto_summary">Günlük denetle ve yeni sürüm çıktığında bildir</string>
-    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_dialog_title">Downtify (Ackvyn) v%1$s</string>
     <string name="settings_update_size">İndirme boyutu: %1$s</string>
     <string name="settings_update_no_notes">Yeni bir sürüm yüklemeye hazır.</string>
     <string name="settings_update_download_install">İndir ve yükle</string>
     <string name="update_notification_channel">Uygulama güncellemeleri</string>
     <string name="update_notification_channel_desc">Yeni bir Downtify sürümü çıktığında bildirir</string>
-    <string name="update_notification_title">Downtify v%1$s mevcut</string>
+    <string name="update_notification_title">Downtify (Ackvyn) v%1$s mevcut</string>
     <string name="update_notification_body">Güncellemeyi indirip yüklemek için Ayarlar’ı açın.</string>
 </resources>

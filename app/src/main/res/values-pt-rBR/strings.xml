@@ -340,7 +340,7 @@
     <string name="settings_dynamic_color">Usar as cores do papel de parede</string>
     <string name="settings_dynamic_color_body">Material You em vez do verde do Downtify</string>
     <string name="settings_about">Sobre</string>
-    <string name="settings_app_version">Downtify para Android %1$s</string>
+    <string name="settings_app_version">Downtify (Ackvyn) %1$s</string>
     <string name="settings_server_api">Versão %1$d da API do servidor</string>
     <string name="settings_unpair">Sair</string>
     <string name="settings_unpair_body">Esquecer neste celular a chave deste servidor</string>
@@ -589,12 +589,12 @@
     <string name="settings_update_error">Não foi possível verificar · toque para tentar novamente</string>
     <string name="settings_update_auto">Notificações de atualização</string>
     <string name="settings_update_auto_summary">Verificar diariamente e avisar quando houver nova versão</string>
-    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_dialog_title">Downtify (Ackvyn) v%1$s</string>
     <string name="settings_update_size">Tamanho: %1$s</string>
     <string name="settings_update_no_notes">Uma nova versão está pronta para instalar.</string>
     <string name="settings_update_download_install">Baixar e instalar</string>
     <string name="update_notification_channel">Atualizações do app</string>
     <string name="update_notification_channel_desc">Notifica quando há uma nova versão do Downtify disponível</string>
-    <string name="update_notification_title">Downtify v%1$s disponível</string>
+    <string name="update_notification_title">Downtify (Ackvyn) v%1$s disponível</string>
     <string name="update_notification_body">Abra as Configurações para baixar e instalar a atualização.</string>
 </resources>

@@ -331,7 +331,7 @@
     <string name="settings_dynamic_color">Цветове от тапета</string>
     <string name="settings_dynamic_color_body">Material You вместо зеленото на Downtify</string>
     <string name="settings_about">Относно</string>
-    <string name="settings_app_version">Downtify за Android %1$s</string>
+    <string name="settings_app_version">Downtify (Ackvyn) %1$s</string>
     <string name="settings_server_api">Версия на API на сървъра: %1$d</string>
     <string name="settings_unpair">Изход</string>
     <string name="settings_unpair_body">Забрави ключа на този сървър в телефона</string>
@@ -575,12 +575,12 @@
     <string name="settings_update_error">Неуспешна проверка · докоснете за нов опит</string>
     <string name="settings_update_auto">Известия за актуализации</string>
     <string name="settings_update_auto_summary">Ежедневна проверка за нови версии</string>
-    <string name="settings_update_dialog_title">Downtify v%1$s</string>
+    <string name="settings_update_dialog_title">Downtify (Ackvyn) v%1$s</string>
     <string name="settings_update_size">Размер: %1$s</string>
     <string name="settings_update_no_notes">Нова версия е готова за инсталиране.</string>
     <string name="settings_update_download_install">Изтегли и инсталирай</string>
     <string name="update_notification_channel">Актуализации на приложението</string>
     <string name="update_notification_channel_desc">Известява при нова версия на Downtify</string>
-    <string name="update_notification_title">Наличен е Downtify v%1$s</string>
+    <string name="update_notification_title">Наличен е Downtify (Ackvyn) v%1$s</string>
     <string name="update_notification_body">Отворете Настройки, за да изтеглите и инсталирате.</string>
 </resources>
