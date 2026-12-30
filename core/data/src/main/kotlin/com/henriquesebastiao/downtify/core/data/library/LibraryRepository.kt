@@ -116,15 +116,21 @@ class LibraryRepository @Inject constructor(
     suspend fun setPlaylistFavorite(name: String, favorite: Boolean): Boolean {
         val session = sessions.current ?: return false
         val api = apis.create(session.baseUrl)
+        // Optimistically update local DB so the heart icon flips immediately without waiting on network.
+        db.playlists().setFavorite(name, favorite)
         return try {
-            api.setPlaylistFavorite(PlaylistFavoriteRequest(name, favorite))
+            val response = api.setPlaylistFavorite(PlaylistFavoriteRequest(name, favorite))
             if (sessions.current != session) return false
-            refreshPlaylists(api)
+            db.playlists().setFavorite(name, response.favorite)
+            runCatching { refreshPlaylists(api) }
             true
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.w(TAG, "Could not change a playlist favorite", error)
+            if (sessions.current == session) {
+                db.playlists().setFavorite(name, !favorite)
+            }
             false
         }
     }

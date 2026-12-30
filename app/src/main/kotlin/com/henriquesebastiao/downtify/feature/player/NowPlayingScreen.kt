@@ -1,6 +1,10 @@
 package com.henriquesebastiao.downtify.feature.player
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,11 +36,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +88,8 @@ import com.henriquesebastiao.downtify.core.player.PlayerState
 import com.henriquesebastiao.downtify.core.player.PlayingEpisode
 import com.henriquesebastiao.downtify.core.player.RepeatMode
 import com.henriquesebastiao.downtify.ui.common.PreviewData
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** Everything Now Playing can ask for. */
 data class NowPlayingActions(
@@ -160,18 +170,14 @@ fun NowPlayingScreen(
                         lyrics = episode == null && (stream == null || hasLibraryCopy),
                         queue = episode == null,
                     )
-                    // The cover takes whatever the rest leaves, square.
+                    // The cover takes whatever the rest leaves, square; horizontal swipe skips tracks.
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Artwork(
-                            url = coverUrl,
-                            contentDescription = null,
-                            shape = DowntifyShape.Artwork,
+                        SwipeableCover(
+                            coverUrl = coverUrl,
                             placeholderIcon = if (episode != null) DowntifyIcons.Podcasts else DowntifyIcons.Song,
-                            modifier = Modifier
-                                .widthIn(max = MAX_COVER)
-                                .fillMaxWidth()
-                                .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                                .then(coverModifier),
+                            onSwipeNext = { if (episode != null) actions.onSkipForward() else actions.onNext() },
+                            onSwipePrevious = { if (episode != null) actions.onSkipBack() else actions.onPrevious() },
+                            coverModifier = coverModifier,
                         )
                     }
                     TitleBlock(
@@ -605,8 +611,71 @@ internal fun playerTint(): Color = MaterialTheme.colorScheme.onPrimaryContainer.
 @Composable
 internal fun playerContent(): Color = MaterialTheme.colorScheme.onPrimaryContainer
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SwipeableCover(
+    coverUrl: String?,
+    placeholderIcon: Int,
+    onSwipeNext: () -> Unit,
+    onSwipePrevious: () -> Unit,
+    coverModifier: Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val thresholdPx = with(density) { COVER_SWIPE_THRESHOLD.toPx() }
+    val flingVelocityPx = with(density) { COVER_SWIPE_FLING.toPx() }
+    val maxDragPx = with(density) { COVER_SWIPE_MAX_DRAG.toPx() }
+    val dragOffsetX = remember { Animatable(0f) }
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+
+    Box(
+        modifier = Modifier
+            .widthIn(max = MAX_COVER)
+            .fillMaxWidth()
+            .aspectRatio(1f, matchHeightConstraintsFirst = true)
+            .then(coverModifier)
+            .draggable(
+                state = rememberDraggableState { delta ->
+                    scope.launch {
+                        dragOffsetX.snapTo((dragOffsetX.value + delta).coerceIn(-maxDragPx, maxDragPx))
+                    }
+                },
+                orientation = Orientation.Horizontal,
+                onDragStopped = { velocity ->
+                    val offset = dragOffsetX.value
+                    when {
+                        offset <= -thresholdPx || velocity <= -flingVelocityPx -> onSwipeNext()
+                        offset >= thresholdPx || velocity >= flingVelocityPx -> onSwipePrevious()
+                    }
+                    scope.launch { dragOffsetX.animateTo(0f, spatialSpec) }
+                },
+            ),
+    ) {
+        Artwork(
+            url = coverUrl,
+            contentDescription = null,
+            shape = DowntifyShape.Artwork,
+            placeholderIcon = placeholderIcon,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val x = dragOffsetX.value
+                    translationX = x
+                    rotationZ = (x / thresholdPx).coerceIn(-1.5f, 1.5f) * COVER_SWIPE_TILT_DEG
+                    alpha = 1f - (abs(x) / (thresholdPx * COVER_SWIPE_FADE_SPAN)).coerceIn(0f, COVER_SWIPE_MAX_FADE)
+                },
+        )
+    }
+}
+
 private val COMPACT_HEIGHT = 720.dp
 private val MAX_COVER = 420.dp
+private val COVER_SWIPE_THRESHOLD = 72.dp
+private val COVER_SWIPE_FLING = 420.dp
+private val COVER_SWIPE_MAX_DRAG = 160.dp
+private const val COVER_SWIPE_TILT_DEG = 2.5f
+private const val COVER_SWIPE_FADE_SPAN = 3.5f
+private const val COVER_SWIPE_MAX_FADE = 0.25f
 private const val TOGGLES_WIDTH = 0.82f
 private const val TINT_ALPHA = 0.12f
 private const val MUTED_ALPHA = 0.72f

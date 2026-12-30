@@ -49,6 +49,9 @@ interface PlaylistDao {
     @Upsert
     suspend fun upsert(playlists: List<PlaylistEntity>)
 
+    @Query("UPDATE playlists SET favorite = :favorite WHERE name = :name")
+    suspend fun setFavorite(name: String, favorite: Boolean)
+
     @Query("DELETE FROM playlists")
     suspend fun deleteAll()
 }

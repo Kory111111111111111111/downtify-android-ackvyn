@@ -2,12 +2,19 @@
   <img src="docs/images/readme-banner.png" alt="Downtify for Android: the official app for your self-hosted music server. Now Playing, the library and synced lyrics on three phones." width="100%">
 </p>
 
-# Downtify for Android
+# Downtify (Ackvyn) for Android
 
-The official Android client for [Downtify](https://github.com/henriquesebastiao/downtify), the self-hosted music server. It finds your server on the home network (or takes an address you type), signs in with your Downtify account, syncs the library and streams it — original quality on Wi-Fi, transcoded on mobile data — with the system media notification, lock screen and Bluetooth controls.
+The **ACKVYN** edition of the Android client for [Downtify](https://github.com/henriquesebastiao/downtify), developed and maintained by **Kory Drake** (forked from [henriquesebastiao/downtify-android](https://github.com/henriquesebastiao/downtify-android)). It finds your self-hosted Downtify server on the home network (or takes an address you type), signs in with your account, syncs your library, and streams it — original quality on Wi-Fi, transcoded on mobile data — with full media notification, lock screen, Bluetooth, Android Auto, and Google Cast controls.
+
+## What's New in the ACKVYN Edition
+
+- **Google Cast Playback:** Cast to Nest speakers, Nest Hub displays, and Chromecasts with signed album cover art, a rolling windowed queue built for large playlists without hitting Cast's message size limit, full logical queue restoration on disconnect, and graceful fallback on devices without Google Play Services.
+- **Material 3 Expressive (M3E) Home Screen Widgets:** Three home screen widgets — redesigned **Compact (4×1)** and **Expanded (4×2)** players plus a new **2×2 Cover Art** widget — featuring a wavy/squiggly progress bar (wavy while playing, flat when paused), dynamic album-art cover theming with a softly blurred backdrop, concentric corners, a morphing circle ↔ squircle Play/Pause button, a nested transport dock, a Like/Heart toggle, and podcast 10s/30s skip controls.
+- **In-App Updater & Release Notifications:** Dedicated **Settings → Updates** section that checks GitHub Releases for new **Downtify (Ackvyn)** builds, shows the changelog, downloads and installs signed APKs in-place, and optionally checks daily in the background with update notifications.
+- **Now Playing & Playlist Polish:** Swipe left/right on the album cover in Now Playing to skip tracks (or skip forward/back on podcasts) while keeping swipe-down collapse intact, plus instant visual updates when liking or unliking playlists.
 
 > [!IMPORTANT]
-> This app is currently in the development and testing phase; it will contain bugs. Integration with Downtify is also still being developed and tested.
+> This app is actively developed and tested; integration with Downtify continues to evolve.
 
 ## Screenshots
 
@@ -17,9 +24,9 @@ The official Android client for [Downtify](https://github.com/henriquesebastiao/
 
 # Download
 
-Downtify Android is available on GitHub Releases page.  
+Downtify (Ackvyn) for Android is available on the [GitHub Releases](https://github.com/Kory111111111111111111/downtify-android-ackvyn/releases) page (and can update itself directly from **Settings → Updates**).  
 
-[<img height="75" src="https://github.com/user-attachments/assets/ea9ecc83-372a-4ef5-8595-1423873f2faf" />](https://github.com/henriquesebastiao/downtify-android/releases)
+[<img height="75" src="https://github.com/user-attachments/assets/ea9ecc83-372a-4ef5-8595-1423873f2faf" />](https://github.com/Kory111111111111111111/downtify-android-ackvyn/releases)
 [<img height="75" src="https://github.com/user-attachments/assets/33762cb0-6efe-4082-bd45-56c49fb0cc27" />](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.henriquesebastiao.downtify%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fhenriquesebastiao%2Fdowntify-android%22%2C%22author%22%3A%22henriquesebastiao%22%2C%22name%22%3A%22Downtify%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22includeDrafts%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22invertReleaseTitlesFilter%5C%22%3Afalse%2C%5C%22filterReleaseNotesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22invertReleaseNotesFilter%5C%22%3Afalse%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22useLatestAssetDateAsReleaseDate%5C%22%3Afalse%2C%5C%22releaseTitleAsVersion%5C%22%3Afalse%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22releaseDateAsVersion%5C%22%3Afalse%2C%5C%22useVersionCodeAsOSVersion%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22invertAPKFilter%5C%22%3Afalse%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22includeZips%5C%22%3Afalse%2C%5C%22zippedApkFilterRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22includeTarballs%5C%22%3Afalse%2C%5C%22tarballedApkFilterRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22minimumUpdateAgeDays%5C%22%3A%5C%22%5C%22%2C%5C%22exemptFromBackgroundUpdates%5C%22%3Afalse%2C%5C%22skipUpdateNotifications%5C%22%3Afalse%2C%5C%22refreshBeforeDownload%5C%22%3Afalse%2C%5C%22detectionDateAsReleaseDate%5C%22%3Afalse%2C%5C%22trackOnly%5C%22%3Afalse%2C%5C%22appName%5C%22%3A%5C%22%5C%22%2C%5C%22appAuthor%5C%22%3A%5C%22%5C%22%2C%5C%22shizukuPretendToBeGooglePlay%5C%22%3Afalse%2C%5C%22allowInsecure%5C%22%3Afalse%2C%5C%22allowedSigningCertHashes%5C%22%3A%5C%22%5C%22%2C%5C%22about%5C%22%3A%5C%22%5C%22%2C%5C%22updateHealthStaleRelease%5C%22%3A%5C%22%5C%22%2C%5C%22updateHealthStaleVersion%5C%22%3A%5C%22%5C%22%2C%5C%22updateHealthFailedChecks%5C%22%3A%5C%22%5C%22%2C%5C%22updateHealthArchived%5C%22%3A%5C%22%5C%22%2C%5C%22updateHealthFilteredReleases%5C%22%3A%5C%22%5C%22%2C%5C%22github-creds%5C%22%3A%5C%22%5C%22%2C%5C%22GHReqPrefix%5C%22%3A%5C%22%5C%22%2C%5C%22checkRepoRename%5C%22%3Afalse%7D%22%2C%22overrideSource%22%3A%22GitHub%22%7D
 )
 
