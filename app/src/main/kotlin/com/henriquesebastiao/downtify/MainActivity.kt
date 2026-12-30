@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val lease = player.acquire()
                 try {
                     viewModel.appState.collectLatest { state ->
                         if (state !is AppState.Paired) return@collectLatest
@@ -65,7 +66,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 } finally {
-                    player.release()
+                    player.release(lease)
                 }
             }
         }

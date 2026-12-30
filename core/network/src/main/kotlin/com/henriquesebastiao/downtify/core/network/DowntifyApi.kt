@@ -25,6 +25,8 @@ import com.henriquesebastiao.downtify.core.network.dto.PodcastPlaybackRequest
 import com.henriquesebastiao.downtify.core.network.dto.PodcastShowDto
 import com.henriquesebastiao.downtify.core.network.dto.ServerInfoDto
 import com.henriquesebastiao.downtify.core.network.dto.SignInRequest
+import com.henriquesebastiao.downtify.core.network.dto.SignUrlsRequest
+import com.henriquesebastiao.downtify.core.network.dto.SignUrlsResponse
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
@@ -53,6 +55,9 @@ interface DowntifyApi {
 
     @POST("api/auth/token")
     suspend fun signIn(@Body body: SignInRequest): PairResponse
+
+    @POST("api/v1/sign")
+    suspend fun signUrls(@Body body: SignUrlsRequest): SignUrlsResponse
 
     @GET("api/v1/library")
     suspend fun library(

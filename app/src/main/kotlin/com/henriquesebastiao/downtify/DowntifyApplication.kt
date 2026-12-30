@@ -2,6 +2,7 @@ package com.henriquesebastiao.downtify
 
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
+import androidx.media3.cast.Cast
 import androidx.work.Configuration
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -40,6 +41,7 @@ class DowntifyApplication :
 
     override fun onCreate() {
         super.onCreate()
+        Cast.getSingletonInstance(this).initialize()
         syncCoordinator.start()
         offline.start()
     }

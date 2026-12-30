@@ -69,6 +69,7 @@ class PlayerController @Inject constructor(
 ) {
     private val main = CoroutineScope(scope.coroutineContext + Dispatchers.Main.immediate)
     private val mutex = Mutex()
+    private val leases = mutableSetOf<Any>()
     private var controller: MediaController? = null
     private var ticker: Job? = null
     private val mutableState = MutableStateFlow(PlayerState())
@@ -132,9 +133,19 @@ class PlayerController @Inject constructor(
         built
     }
 
-    fun release() {
+    fun acquire(): Any = Any().also { token ->
+        main.launch { mutex.withLock { leases += token } }
+    }
+
+    fun release(lease: Any? = null) {
         main.launch {
             mutex.withLock {
+                if (lease != null) {
+                    leases -= lease
+                    if (leases.isNotEmpty()) return@withLock
+                } else {
+                    leases.clear()
+                }
                 ticker?.cancel()
                 controller?.removeListener(listener)
                 controller?.release()

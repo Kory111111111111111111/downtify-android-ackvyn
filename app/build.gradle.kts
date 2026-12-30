@@ -75,6 +75,8 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.androidx.palette)
     implementation(libs.compose.material3.navigation.suite)
+    implementation(libs.media3.cast)
+    implementation(libs.media3.ui.compose.material3)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.camera.camera2)

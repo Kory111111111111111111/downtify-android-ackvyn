@@ -4,9 +4,14 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,5 +50,23 @@ class TrackItemTest {
     fun aDownloadedSongSaysSo() {
         compose.setContent { DowntifyTheme { TrackItem(track = track, onClick = {}, downloaded = true) } }
         compose.onNodeWithContentDescription("Downloaded").assertExists()
+    }
+
+    @Test
+    fun currentSongControlsAreCenteredInTheCard() {
+        compose.setContent {
+            DowntifyTheme {
+                TrackItem(
+                    track = track, onClick = {}, isCurrent = true, isPlaying = true,
+                    actions = TrackActions(onAddToQueue = {}), modifier = Modifier.testTag("song-card"),
+                )
+            }
+        }
+        val card = compose.onNodeWithTag("song-card").getUnclippedBoundsInRoot()
+        val button = compose.onNodeWithContentDescription("More options for ${track.displayTitle}")
+            .getUnclippedBoundsInRoot()
+        val cardCenter = (card.top.value + card.bottom.value) / 2f
+        val buttonCenter = (button.top.value + button.bottom.value) / 2f
+        assertTrue("The menu should be centered within the card", kotlin.math.abs(cardCenter - buttonCenter) < 2f)
     }
 }

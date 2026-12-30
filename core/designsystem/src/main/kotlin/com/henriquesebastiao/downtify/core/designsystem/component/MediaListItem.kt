@@ -81,6 +81,7 @@ fun MediaListItem(
             bottom = if (compact) 12.dp else 14.dp,
         ),
         leadingContent = leading,
+        verticalAlignment = Alignment.CenterVertically,
         supportingContent = if (subtitle != null || meta != null || extra != null) {
             {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

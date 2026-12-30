@@ -26,7 +26,7 @@ import kotlinx.coroutines.withTimeout
 /** One service-owned checkpoint observer; polling never enumerates or serializes the queue. */
 @UnstableApi
 internal class PlaybackPersistence(
-    private val player: ExoPlayer,
+    private val player: Player,
     private val repository: PlaybackRepository,
     private val sessions: SessionStore,
     private val scope: CoroutineScope,
@@ -62,7 +62,7 @@ internal class PlaybackPersistence(
                         state.index,
                         state.positionMs,
                     )
-                    player.setShuffleOrder(DefaultShuffleOrder(state.shuffleOrder.toIntArray(), 0L))
+                    (player as? ExoPlayer)?.setShuffleOrder(DefaultShuffleOrder(state.shuffleOrder.toIntArray(), 0L))
                     player.shuffleModeEnabled = state.shuffle
                     player.repeatMode = state.repeatMode
                     player.setPlaybackSpeed(state.speed)
