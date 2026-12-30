@@ -122,6 +122,7 @@ fun LibraryRoute(
         state = state,
         navigation = navigation,
         onSelectTab = viewModel::selectTab,
+        onReorderTabs = viewModel::setTabOrder,
         onSort = viewModel::setSort,
         onSortDescending = viewModel::setSortDescending,
         onToggleLayout = viewModel::toggleLayout,
@@ -156,10 +157,13 @@ fun LibraryScreen(
     onPlaySong: (Int) -> Unit,
     onShuffle: () -> Unit = {},
     onSortDescending: (Boolean) -> Unit = {},
+    onReorderTabs: (List<LibraryTab>) -> Unit = {},
     modifier: Modifier = Modifier,
     trackActions: TrackActions = TrackActions(),
 ) {
     val scheme = MaterialTheme.colorScheme
+    var showReorderSheet by rememberSaveable { mutableStateOf(false) }
+    val orderedTabs = state.tabOrder.ifEmpty { LibraryTab.entries }
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
@@ -171,9 +175,10 @@ fun LibraryScreen(
             Column(Modifier.background(wash)) {
                 Header(onSearch = navigation.onSearch)
                 PillTabs(
-                    tabs = LibraryTab.entries.map { stringResource(it.label) },
-                    selectedIndex = LibraryTab.entries.indexOf(state.tab),
-                    onSelect = { onSelectTab(LibraryTab.entries[it]) },
+                    tabs = orderedTabs.map { stringResource(it.label) },
+                    selectedIndex = orderedTabs.indexOf(state.tab).coerceAtLeast(0),
+                    onSelect = { onSelectTab(orderedTabs[it]) },
+                    onLongClick = { showReorderSheet = true },
                 )
             }
         },
@@ -203,6 +208,92 @@ fun LibraryScreen(
                                 LibraryTab.Playlists -> Playlists(state, navigation)
                                 LibraryTab.Songs -> Songs(state, onPlaySong, trackActions)
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showReorderSheet) {
+        ReorderTabsSheet(
+            tabs = orderedTabs,
+            onMove = { from, to ->
+                val mutable = orderedTabs.toMutableList()
+                val item = mutable.removeAt(from)
+                mutable.add(to, item)
+                onReorderTabs(mutable)
+            },
+            onReset = { onReorderTabs(LibraryTab.entries) },
+            onDismiss = { showReorderSheet = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReorderTabsSheet(
+    tabs: List<LibraryTab>,
+    onMove: (from: Int, to: Int) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen)
+                .padding(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(R.string.library_reorder_tabs),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                androidx.compose.material3.TextButton(onClick = onReset) {
+                    Text(stringResource(R.string.library_reorder_reset))
+                }
+            }
+            Text(
+                stringResource(R.string.library_reorder_tabs_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            tabs.forEachIndexed { index, tab ->
+                Surface(
+                    shape = DowntifyShape.Section,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        Text(
+                            text = stringResource(tab.label),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilledTonalIconButton(
+                            onClick = { if (index > 0) onMove(index, index - 1) },
+                            enabled = index > 0,
+                        ) {
+                            Icon(painterResource(DowntifyIcons.ArrowUpward), contentDescription = null)
+                        }
+                        FilledTonalIconButton(
+                            onClick = { if (index < tabs.lastIndex) onMove(index, index + 1) },
+                            enabled = index < tabs.lastIndex,
+                        ) {
+                            Icon(
+                                painterResource(DowntifyIcons.ArrowUpward),
+                                contentDescription = null,
+                                modifier = Modifier.rotate(180f),
+                            )
                         }
                     }
                 }

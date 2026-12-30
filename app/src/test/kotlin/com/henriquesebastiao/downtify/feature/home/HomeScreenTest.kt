@@ -62,12 +62,13 @@ class HomeScreenTest {
     }
 
     @Test
-    fun thePageOpensOnTheServersStatusWithNoGreeting() {
+    fun thePageOpensCleanlyWithNoGreetingOrInlineStatusBar() {
         show(state)
         listOf("Good morning", "Good afternoon", "Good evening").forEach {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
-        compose.onNodeWithText("Streaming from nas.local").assertExists()
+        compose.onNodeWithText("Streaming from nas.local").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").assertDoesNotExist()
         val section = compose.onNodeWithText("Jump back in").fetchSemanticsNode()
         assertTrue(SemanticsProperties.Heading in section.config)
     }
@@ -107,14 +108,6 @@ class HomeScreenTest {
         compose.onNodeWithText("Your library is empty").assertExists()
         compose.onNodeWithText("Jump back in").assertDoesNotExist()
         compose.onNodeWithText("Discover").assertDoesNotExist()
-    }
-
-    @Test
-    fun aServerThatIsntTheOnePairedSaysSoInsteadOfStreaming() {
-        show(state.copy(status = ServerStatus.DifferentServer))
-        // Whole, on a narrow phone too: it says what to do.
-        compose.onNodeWithText("Another server answers at this address · sign in again in Settings").assertExists()
-        compose.onNodeWithText("Streaming from nas.local").assertDoesNotExist()
     }
 
     @Test

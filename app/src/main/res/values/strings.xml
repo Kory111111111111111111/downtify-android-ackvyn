@@ -591,4 +591,18 @@
     <string name="update_notification_channel_desc">Notifies when a newer Downtify release is available</string>
     <string name="update_notification_title">Downtify (Ackvyn) v%1$s available</string>
     <string name="update_notification_body">Open Settings to download and install the update.</string>
+    <string name="settings_cast_engine">Cast engine</string>
+    <string name="settings_cast_engine_auto">Auto (recommended)</string>
+    <string name="settings_cast_engine_native">Native CastV2 (no Play Services)</string>
+    <string name="settings_cast_engine_auto_summary">Auto · uses Play Services when available, Native CastV2 otherwise</string>
+    <string name="settings_cast_engine_native_summary">Native CastV2 · direct LAN casting without Google Play Services</string>
+    <string name="cast_native_title">Cast to device</string>
+    <string name="cast_native_searching">Searching for Cast devices on your network…</string>
+    <string name="cast_native_connected">Connected · Native CastV2</string>
+    <string name="cast_native_stop">Stop casting</string>
+    <string name="cast_native_permission_needed">Allow local network access to find Cast speakers and displays.</string>
+    <string name="cast_native_grant_permission">Allow local network</string>
+    <string name="library_reorder_tabs">Reorder Library tabs</string>
+    <string name="library_reorder_tabs_hint">The first tab opens by default when you visit Library.</string>
+    <string name="library_reorder_reset">Reset</string>
 </resources>

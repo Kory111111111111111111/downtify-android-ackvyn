@@ -583,4 +583,18 @@
     <string name="update_notification_channel_desc">Ειδοποιεί όταν υπάρχει νέα έκδοση του Downtify</string>
     <string name="update_notification_title">Διαθέσιμο το Downtify (Ackvyn) v%1$s</string>
     <string name="update_notification_body">Ανοίξτε τις Ρυθμίσεις για λήψη και εγκατάσταση.</string>
+    <string name="settings_cast_engine">Μηχανή Cast</string>
+    <string name="settings_cast_engine_auto">Αυτόματο (προτείνεται)</string>
+    <string name="settings_cast_engine_native">Native CastV2 (χωρίς Play Services)</string>
+    <string name="settings_cast_engine_auto_summary">Αυτόματο · Play Services όταν υπάρχουν, αλλιώς Native CastV2</string>
+    <string name="settings_cast_engine_native_summary">Native CastV2 · απευθείας μετάδοση LAN χωρίς Google Play Services</string>
+    <string name="cast_native_title">Μετάδοση σε συσκευή</string>
+    <string name="cast_native_searching">Αναζήτηση συσκευών Cast στο δίκτυό σας…</string>
+    <string name="cast_native_connected">Συνδεδεμένο · Native CastV2</string>
+    <string name="cast_native_stop">Διακοπή μετάδοσης</string>
+    <string name="cast_native_permission_needed">Επιτρέψτε πρόσβαση στο τοπικό δίκτυο για εύρεση συσκευών Cast.</string>
+    <string name="cast_native_grant_permission">Άδεια τοπικού δικτύου</string>
+    <string name="library_reorder_tabs">Αναδιάταξη καρτελών</string>
+    <string name="library_reorder_tabs_hint">Η πρώτη καρτέλα ανοίγει από προεπιλογή στη Βιβλιοθήκη.</string>
+    <string name="library_reorder_reset">Επαναφορά</string>
 </resources>

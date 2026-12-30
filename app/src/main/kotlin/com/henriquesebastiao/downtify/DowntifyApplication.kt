@@ -42,7 +42,7 @@ class DowntifyApplication :
 
     override fun onCreate() {
         super.onCreate()
-        Cast.getSingletonInstance(this).initialize()
+        runCatching { Cast.getSingletonInstance(this).initialize() }
         syncCoordinator.start()
         offline.start()
         UpdateScheduler.schedule(this)

@@ -60,6 +60,13 @@ import com.henriquesebastiao.downtify.core.model.PlaybackSnapshot
 import com.henriquesebastiao.downtify.core.model.StreamIds
 import com.henriquesebastiao.downtify.core.network.di.StreamingClient
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import com.henriquesebastiao.downtify.core.player.castv2.CastV2Client
+import com.henriquesebastiao.downtify.core.player.castv2.CastV2ConnectionPhase
+import com.henriquesebastiao.downtify.core.player.castv2.CastV2Device
+import com.henriquesebastiao.downtify.core.player.castv2.CastV2QueueItem
+import com.henriquesebastiao.downtify.core.player.castv2.NativeCastProxyPlayer
+import com.henriquesebastiao.downtify.core.player.castv2.NativeCastStateHolder
+import com.henriquesebastiao.downtify.core.player.castv2.NativeCastUiState
 import com.henriquesebastiao.downtify.core.player.widget.WidgetPlaybackTracker
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -139,7 +146,10 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var signedUrls: SignedUrlRepository
 
+    @Inject lateinit var nativeCastState: NativeCastStateHolder
+
     private var session: MediaLibrarySession? = null
+    private var localPlayer: Player? = null
     private var artworkTracker: SessionArtworkTracker? = null
     private var listens: ListenTracker? = null
     private var activity: ActivityTracker? = null
@@ -151,6 +161,8 @@ class PlaybackService : MediaLibraryService() {
     private var castPreparation: CastPreparation? = null
     private var castTransfer: CastTransferCoordinator? = null
     private var castSessionPlayer: CastSessionPlayer? = null
+    private var nativeCastClient: CastV2Client? = null
+    private var nativeProxyPlayer: NativeCastProxyPlayer? = null
     private val castWindow = CastQueueWindow()
     private var castRefillJob: Job? = null
     private var castRemote: Player? = null
@@ -160,6 +172,9 @@ class PlaybackService : MediaLibraryService() {
     private val likeCommand = SessionCommand(ACTION_TOGGLE_LIKE, Bundle.EMPTY)
     private val addToQueueCommand = SessionCommand(ACTION_ADD_TO_QUEUE, Bundle.EMPTY)
     private val moveInQueueCommand = SessionCommand(ACTION_MOVE_IN_QUEUE, Bundle.EMPTY)
+    private val nativeCastConnectCommand = SessionCommand(ACTION_NATIVE_CAST_CONNECT, Bundle.EMPTY)
+    private val nativeCastDisconnectCommand = SessionCommand(ACTION_NATIVE_CAST_DISCONNECT, Bundle.EMPTY)
+    private val nativeCastVolumeCommand = SessionCommand(ACTION_NATIVE_CAST_VOLUME, Bundle.EMPTY)
 
     override fun onCreate() {
         super.onCreate()
@@ -250,72 +265,128 @@ class PlaybackService : MediaLibraryService() {
                 .setTransferCallback(transferCallback)
                 .build()
         } catch (error: RuntimeException) {
-            Log.w("CastTransfer", "Cast unavailable; using local playback only", error)
+            Log.w("CastTransfer", "GMS Cast unavailable; Native CastV2 fallback ready", error)
             null
         }
-        val activePlayer: Player = castPlayer ?: player
-        val sessionPlayer: Player = if (castPlayer != null) {
-            val wrapped = CastSessionPlayer(
-                player = castPlayer,
-                isRemoteActive = {
-                    castRemote != null || castPlayer.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
-                },
-                isLoading = { castLoading },
-                currentLogicalState = {
-                    castRemote?.let(::remoteLogicalState) ?: castSource?.let(::castState) ?: castSourceState
-                },
-                remoteIndexIfLoaded = castWindow::remoteIndexIfLoaded,
-                onPendingQueue = {
-                    castRefillJob?.cancel()
-                    if (castRemote == null && castPlayer.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) {
-                        castRemote = castPlayer
-                        castSource = player
-                        castTransfer?.select()
-                    } else {
-                        castTransfer?.queueChanged()
-                    }
-                },
-            )
-            castSessionPlayer = wrapped
-            val preparation = CastPreparation(sign = signedUrls::sign)
-            castPreparation = preparation
-            castTransfer = CastTransferCoordinator(
-                preparation = preparation,
-                scope = scope,
-                currentState = {
-                    wrapped.pendingState ?: castRemote?.let(::remoteLogicalState) ?: castSource?.let(::castState)
-                        ?: castSourceState
-                },
-                load = ::loadCastQueue,
-                fallback = {
-                    scope.launch(Dispatchers.Main) {
-                        Cast.getSingletonInstance(this@PlaybackService).endCurrentSession(true)
-                    }
-                },
-                window = castWindow,
-            )
-            castPlayer.addListener(object : Player.Listener {
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    if (castRemote != null && !castLoading) maybeRefillCastWindow(castPlayer)
+        localPlayer = player
+
+        val client = CastV2Client(
+            scope = scope,
+            onDisconnected = { scope.launch(Dispatchers.Main) { handleNativeCastDisconnected() } },
+        )
+        nativeCastClient = client
+
+        val proxyPlayer = NativeCastProxyPlayer(
+            basePlayer = castPlayer ?: player,
+            scope = scope,
+            onPlayPause = { play -> if (play) client.play() else client.pause() },
+            onSeekPositionMs = { posMs -> client.seek(posMs / 1_000.0) },
+            onJumpToIndex = { idx ->
+                val itemId = client.state.value.itemIds.getOrNull(idx)
+                if (itemId != null) client.jumpToItem(itemId)
+            },
+            onSetRepeatMode = { mode -> client.setRepeatMode(castV2RepeatMode(mode)) },
+            onStopRemote = { disconnectNativeCast() },
+        )
+        nativeProxyPlayer = proxyPlayer
+
+        client.state.onEach { status ->
+            if (::nativeCastState.isInitialized) {
+                nativeCastState.update(
+                    NativeCastUiState(
+                        connected = status.phase == CastV2ConnectionPhase.Connected,
+                        connecting = status.phase == CastV2ConnectionPhase.Connecting,
+                        device = status.device,
+                        volume = status.volume,
+                        muted = status.muted,
+                        error = status.error,
+                    ),
+                )
+            }
+            if (proxyPlayer.nativeActive) {
+                proxyPlayer.applyRemoteStatus(status)
+                if (!castLoading) maybeRefillCastWindow(proxyPlayer)
+            }
+        }.launchIn(scope)
+
+        val activePlayer: Player = proxyPlayer
+        val wrapped = CastSessionPlayer(
+            player = proxyPlayer,
+            isRemoteActive = {
+                proxyPlayer.nativeActive ||
+                    castRemote != null ||
+                    castPlayer?.deviceInfo?.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
+            },
+            isLoading = { castLoading },
+            currentLogicalState = {
+                castRemote?.let(::remoteLogicalState) ?: castSource?.let(::castState) ?: castSourceState
+            },
+            remoteIndexIfLoaded = castWindow::remoteIndexIfLoaded,
+            onPendingQueue = {
+                castRefillJob?.cancel()
+                if (!proxyPlayer.nativeActive &&
+                    castRemote == null &&
+                    castPlayer?.deviceInfo?.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
+                ) {
+                    castRemote = castPlayer
+                    castSource = player
+                    castTransfer?.select()
+                } else {
+                    castTransfer?.queueChanged()
                 }
-            })
-            if (castPlayer.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) {
-                castSource = player
-                castRemote = castPlayer
-                castSourceState = castState(player)
+            },
+        )
+        castSessionPlayer = wrapped
+        val preparation = CastPreparation(
+            sign = { items ->
+                if (::signedUrls.isInitialized) {
+                    signedUrls.sign(items)
+                } else {
+                    com.henriquesebastiao.downtify.core.data.ServerResult.Unreachable
+                }
+            },
+        )
+        castPreparation = preparation
+        castTransfer = CastTransferCoordinator(
+            preparation = preparation,
+            scope = scope,
+            currentState = {
+                wrapped.pendingState ?: castRemote?.let(::remoteLogicalState) ?: castSource?.let(::castState)
+                    ?: castSourceState
+            },
+            load = ::loadCastQueue,
+            fallback = {
                 scope.launch(Dispatchers.Main) {
-                    try {
-                        persistence?.awaitReady()
-                    } catch (error: Exception) {
-                        Log.w("CastTransfer", "Playback restore did not finish before Cast handoff", error)
+                    if (proxyPlayer.nativeActive) {
+                        disconnectNativeCast()
+                    } else {
+                        runCatching { Cast.getSingletonInstance(this@PlaybackService).endCurrentSession(true) }
                     }
-                    if (castRemote === castPlayer) castTransfer?.select()
+                }
+            },
+            window = castWindow,
+        )
+        castPlayer?.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (!proxyPlayer.nativeActive && castRemote != null && !castLoading) {
+                    maybeRefillCastWindow(castPlayer)
                 }
             }
-            wrapped
-        } else {
-            player
+        })
+        if (castPlayer?.deviceInfo?.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) {
+            castSource = player
+            castRemote = castPlayer
+            castSourceState = castState(player)
+            scope.launch(Dispatchers.Main) {
+                try {
+                    persistence?.awaitReady()
+                } catch (error: Exception) {
+                    Log.w("CastTransfer", "Playback restore did not finish before Cast handoff", error)
+                }
+                if (castRemote === castPlayer) castTransfer?.select()
+            }
         }
+        val sessionPlayer: Player = wrapped
 
         val callback = SessionCallback()
         session = MediaLibrarySession.Builder(this, sessionPlayer, callback)
@@ -400,6 +471,8 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         widgetTracker?.stop()
+        nativeCastClient?.disconnect(stopReceiverApp = false, notify = false)
+        if (::nativeCastState.isInitialized) nativeCastState.update(NativeCastUiState())
         CarDiagnostics.service(false)
         syncCoordinator.setMediaServiceActive(false)
         artworkTracker?.stop()
@@ -475,6 +548,10 @@ class PlaybackService : MediaLibraryService() {
 
     /** Signed bearer URLs are put only on the remote player's transient MediaItems. */
     private suspend fun loadCastQueue(result: CastPreparation.Result.Ready, state: CastPlaybackState) {
+        if (nativeProxyPlayer?.nativeActive == true) {
+            loadNativeCastQueue(result, state)
+            return
+        }
         val target = castRemote ?: return
         val client = Cast.getSingletonInstance(this).currentCastSession?.remoteMediaClient
             ?: error("Cast session unavailable")
@@ -526,6 +603,136 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private suspend fun loadNativeCastQueue(result: CastPreparation.Result.Ready, state: CastPlaybackState) {
+        val proxy = nativeProxyPlayer ?: return
+        val client = nativeCastClient ?: return
+        val baseUrl = sessions.current?.baseUrl ?: return
+        val fullSnapshot = state.snapshot
+        val slice = castWindow.sliceFor(fullSnapshot)
+        check(slice.snapshot.items.size == result.urls.size) { "Cast window size mismatch" }
+        val mediaItems = slice.snapshot.items.mapIndexed { index, saved ->
+            buildCastReceiverItem(saved, baseUrl, result.urls[index], result.coverUrls.getOrNull(index))
+        }
+        val castV2Items = slice.snapshot.items.mapIndexed { index, saved ->
+            toCastV2Item(saved, result.urls[index], result.coverUrls.getOrNull(index))
+        }
+        castRefillJob?.cancel()
+        castWindow.clear()
+        castLoading = true
+        try {
+            proxy.updateRemoteQueue(
+                items = mediaItems,
+                startIndex = slice.snapshot.index,
+                startPositionMs = slice.snapshot.positionMs,
+                playWhenReady = state.playWhenReady,
+                playlistMetadata = fullSnapshot.context?.let(MediaItems::contextMetadata) ?: MediaMetadata.EMPTY,
+                repeatMode = fullSnapshot.repeatMode,
+            )
+            client.queueLoad(
+                items = castV2Items,
+                startIndex = slice.snapshot.index,
+                startPositionSec = slice.snapshot.positionMs / 1_000.0,
+                repeatMode = castV2RepeatMode(fullSnapshot.repeatMode),
+                queueTitle = fullSnapshot.context?.title,
+            )
+            if (!state.playWhenReady) {
+                delay(250)
+                client.pause()
+            }
+            castWindow.attach(fullSnapshot, slice.startIndex, slice.endIndexExclusive)
+            castSessionPlayer?.clearPendingStateIfMatching(fullSnapshot)
+        } finally {
+            castLoading = false
+        }
+    }
+
+    private fun connectNativeCast(device: CastV2Device) {
+        val local = localPlayer ?: return
+        val proxy = nativeProxyPlayer ?: return
+        val client = nativeCastClient ?: return
+        scope.launch(Dispatchers.Main) {
+            val savedState = castState(local)
+            local.pause()
+            val connected = client.connect(device)
+            if (!connected) {
+                if (savedState?.playWhenReady == true) local.play()
+                return@launch
+            }
+            castRefillJob?.cancel()
+            castWindow.clear()
+            castSource = local
+            castRemote = proxy
+            castSourceState = savedState
+            proxy.activateRemote(
+                playWhenReady = savedState?.playWhenReady == true,
+                playlistMetadata = local.playlistMetadata,
+                repeatMode = local.repeatMode,
+            )
+            runCatching { persistence?.awaitReady() }
+            if (proxy.nativeActive) castTransfer?.select()
+        }
+    }
+
+    private fun disconnectNativeCast() {
+        nativeCastClient?.disconnect(stopReceiverApp = true, notify = true)
+    }
+
+    private fun handleNativeCastDisconnected() {
+        val proxy = nativeProxyPlayer ?: return
+        if (!proxy.nativeActive) return
+        val local = localPlayer
+        val localFallback = castSource
+        val pendingFallback = castSessionPlayer?.pendingState
+        val windowedFallback = remoteLogicalState(proxy)
+        val savedFallback = castSourceState
+        castRefillJob?.cancel()
+        castWindow.clear()
+        castSessionPlayer?.clearPendingState()
+        castTransfer?.disconnect()
+        castRemote = null
+        castSource = null
+        castSourceState = null
+        proxy.deactivateRemote()
+        if (local != null) {
+            restoreLocalAfterCast(
+                source = proxy,
+                target = local,
+                localFallback = localFallback,
+                pendingFallback = pendingFallback ?: windowedFallback,
+                savedFallback = savedFallback,
+            )
+        }
+    }
+
+    private fun toCastV2Item(
+        saved: com.henriquesebastiao.downtify.core.model.SavedPlaybackItem,
+        streamUrl: String,
+        coverUrl: String?,
+    ): CastV2QueueItem {
+        val lower = (saved.episodeFile ?: saved.title).lowercase()
+        val mime = when {
+            lower.endsWith(".flac") -> "audio/flac"
+            lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".mp4") -> "audio/mp4"
+            lower.endsWith(".ogg") || lower.endsWith(".opus") -> "audio/ogg"
+            lower.endsWith(".wav") -> "audio/wav"
+            else -> "audio/mpeg"
+        }
+        return CastV2QueueItem(
+            streamUrl = streamUrl,
+            contentType = mime,
+            title = saved.title,
+            artist = saved.artist,
+            album = saved.album,
+            coverUrl = coverUrl,
+        )
+    }
+
+    private fun castV2RepeatMode(repeatMode: Int): String = when (repeatMode) {
+        Player.REPEAT_MODE_ONE -> "REPEAT_SINGLE"
+        Player.REPEAT_MODE_ALL -> "REPEAT_ALL"
+        else -> "REPEAT_OFF"
+    }
+
     private fun maybeRefillCastWindow(remote: Player) {
         if (castRefillJob?.isActive == true) return
         val batch = castWindow.nextRefill(remote.currentMediaItemIndex) ?: return
@@ -534,6 +741,22 @@ class PlaybackService : MediaLibraryService() {
         castRefillJob = scope.launch {
             try {
                 val signed = preparation.prepareSlice(batch.items) as? CastPreparation.Result.Ready ?: return@launch
+                if (nativeProxyPlayer?.nativeActive == true) {
+                    val client = nativeCastClient ?: return@launch
+                    val state = client.state.value
+                    if (state.mediaSessionId == null || state.itemIds.isEmpty()) return@launch
+                    val castV2Items = batch.items.mapIndexed { index, saved ->
+                        toCastV2Item(saved, signed.urls[index], signed.coverUrls.getOrNull(index))
+                    }
+                    val mediaItems = batch.items.mapIndexed { index, saved ->
+                        buildCastReceiverItem(saved, baseUrl, signed.urls[index], signed.coverUrls.getOrNull(index))
+                    }
+                    val insertBefore = if (batch.prepend) state.itemIds.firstOrNull() else null
+                    client.queueInsert(castV2Items, insertBefore)
+                    nativeProxyPlayer?.insertRemoteItems(mediaItems, batch.prepend)
+                    castWindow.commitRefill(batch)
+                    return@launch
+                }
                 val client = Cast.getSingletonInstance(this@PlaybackService).currentCastSession?.remoteMediaClient
                     ?: return@launch
                 val converter = DefaultMediaItemConverter()
@@ -739,7 +962,12 @@ class PlaybackService : MediaLibraryService() {
             }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
             if (own(controller)) {
-                commands.add(likeCommand).add(addToQueueCommand).add(moveInQueueCommand)
+                commands.add(likeCommand)
+                    .add(addToQueueCommand)
+                    .add(moveInQueueCommand)
+                    .add(nativeCastConnectCommand)
+                    .add(nativeCastDisconnectCommand)
+                    .add(nativeCastVolumeCommand)
             } else {
                 commands.add(likeCommand)
             }
@@ -780,6 +1008,29 @@ class PlaybackService : MediaLibraryService() {
                     after = args.getInt(EXTRA_AFTER, C.INDEX_UNSET),
                     queued = args.getBoolean(EXTRA_QUEUED),
                 )
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == ACTION_NATIVE_CAST_CONNECT) {
+                val host = args.getString(EXTRA_CAST_HOST)
+                    ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+                val device = CastV2Device(
+                    id = args.getString(EXTRA_CAST_ID).orEmpty(),
+                    name = args.getString(EXTRA_CAST_NAME).orEmpty(),
+                    model = args.getString(EXTRA_CAST_MODEL).orEmpty(),
+                    host = host,
+                    port = args.getInt(EXTRA_CAST_PORT, 8009),
+                    isDisplay = args.getBoolean(EXTRA_CAST_IS_DISPLAY, false),
+                )
+                connectNativeCast(device)
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == ACTION_NATIVE_CAST_DISCONNECT) {
+                disconnectNativeCast()
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == ACTION_NATIVE_CAST_VOLUME) {
+                val vol = args.getFloat(EXTRA_CAST_VOLUME, 0.5f)
+                scope.launch { nativeCastClient?.setVolume(vol) }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             return super.onCustomCommand(session, controller, customCommand, args)
@@ -830,6 +1081,16 @@ class PlaybackService : MediaLibraryService() {
         const val ACTION_TOGGLE_LIKE = "com.henriquesebastiao.downtify.TOGGLE_LIKE"
         const val ACTION_ADD_TO_QUEUE = "com.henriquesebastiao.downtify.ADD_TO_QUEUE"
         const val ACTION_MOVE_IN_QUEUE = "com.henriquesebastiao.downtify.MOVE_IN_QUEUE"
+        const val ACTION_NATIVE_CAST_CONNECT = "com.henriquesebastiao.downtify.NATIVE_CAST_CONNECT"
+        const val ACTION_NATIVE_CAST_DISCONNECT = "com.henriquesebastiao.downtify.NATIVE_CAST_DISCONNECT"
+        const val ACTION_NATIVE_CAST_VOLUME = "com.henriquesebastiao.downtify.NATIVE_CAST_VOLUME"
+        const val EXTRA_CAST_ID = "cast_id"
+        const val EXTRA_CAST_NAME = "cast_name"
+        const val EXTRA_CAST_MODEL = "cast_model"
+        const val EXTRA_CAST_HOST = "cast_host"
+        const val EXTRA_CAST_PORT = "cast_port"
+        const val EXTRA_CAST_IS_DISPLAY = "cast_is_display"
+        const val EXTRA_CAST_VOLUME = "cast_volume"
         const val EXTRA_TRACK_ID = "track_id"
         const val EXTRA_FROM = "from"
         const val EXTRA_AFTER = "after"

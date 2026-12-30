@@ -583,4 +583,18 @@
     <string name="update_notification_channel_desc">Értesít, ha új Downtify verzió érhető el</string>
     <string name="update_notification_title">Elérhető a Downtify (Ackvyn) v%1$s</string>
     <string name="update_notification_body">Nyisd meg a Beállításokat a letöltéshez és telepítéshez.</string>
+    <string name="settings_cast_engine">Cast motor</string>
+    <string name="settings_cast_engine_auto">Automatikus (ajánlott)</string>
+    <string name="settings_cast_engine_native">Natív CastV2 (Play Services nélkül)</string>
+    <string name="settings_cast_engine_auto_summary">Auto · Play Services ha elérhető, egyébként Natív CastV2</string>
+    <string name="settings_cast_engine_native_summary">Natív CastV2 · közvetlen LAN átjátszás Google Play Services nélkül</string>
+    <string name="cast_native_title">Átküldés eszközre</string>
+    <string name="cast_native_searching">Cast eszközök keresése a hálózaton…</string>
+    <string name="cast_native_connected">Csatlakozva · Natív CastV2</string>
+    <string name="cast_native_stop">Átküldés leállítása</string>
+    <string name="cast_native_permission_needed">Engedélyezd a helyi hálózati hozzáférést a Cast eszközök megtalálásához.</string>
+    <string name="cast_native_grant_permission">Helyi hálózat engedélyezése</string>
+    <string name="library_reorder_tabs">Könyvtár fülek sorrendje</string>
+    <string name="library_reorder_tabs_hint">Az első fül nyílik meg alapértelmezetten a Könyvtárban.</string>
+    <string name="library_reorder_reset">Visszaállítás</string>
 </resources>

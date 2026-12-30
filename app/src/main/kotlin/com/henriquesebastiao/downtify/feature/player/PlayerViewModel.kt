@@ -1,11 +1,13 @@
 package com.henriquesebastiao.downtify.feature.player
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
+import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.model.Lyrics
 import com.henriquesebastiao.downtify.core.model.PlaybackSpeeds
 import com.henriquesebastiao.downtify.core.model.RemoteSong
@@ -17,9 +19,16 @@ import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.core.player.PlayerEvent
 import com.henriquesebastiao.downtify.core.player.PlayerState
 import com.henriquesebastiao.downtify.core.player.PlayingStream
+import com.henriquesebastiao.downtify.core.player.castv2.ActiveCastBackend
+import com.henriquesebastiao.downtify.core.player.castv2.CastBackendDetector
+import com.henriquesebastiao.downtify.core.player.castv2.CastV2Device
+import com.henriquesebastiao.downtify.core.player.castv2.CastV2Discovery
+import com.henriquesebastiao.downtify.core.player.castv2.NativeCastUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,17 +53,37 @@ sealed interface LyricsState {
 /** Shared by the mini player and Now Playing (activity scope). */
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val player: PlayerController,
     private val library: LibraryRepository,
     server: ServerRepository,
     private val catalog: CatalogRepository,
     queue: ServerQueueRepository,
+    settings: SettingsRepository,
+    private val castDiscovery: CastV2Discovery,
 ) : ViewModel() {
     val state: StateFlow<PlayerState> = player.state
 
     val hasMedia: StateFlow<Boolean> = player.hasMedia
 
     val events: SharedFlow<PlayerEvent> = player.events
+
+    val activeCastBackend: StateFlow<ActiveCastBackend> = settings.settings
+        .map { CastBackendDetector.resolve(appContext, it.castEngine) }
+        .distinctUntilChanged()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            CastBackendDetector.resolve(appContext, com.henriquesebastiao.downtify.core.data.settings.CastEngine.Auto),
+        )
+
+    val nativeCastState: StateFlow<NativeCastUiState> = player.nativeCastState
+
+    fun discoverNativeCastDevices(): Flow<List<CastV2Device>> = castDiscovery.devices()
+
+    fun connectNativeCast(device: CastV2Device) = player.connectNativeCast(device)
+    fun disconnectNativeCast() = player.disconnectNativeCast()
+    fun setNativeCastVolume(level: Float) = player.setNativeCastVolume(level)
 
     /**
      * The library track behind the playing stream, once it has been

@@ -583,4 +583,18 @@
     <string name="update_notification_channel_desc">Yeni bir Downtify sürümü çıktığında bildirir</string>
     <string name="update_notification_title">Downtify (Ackvyn) v%1$s mevcut</string>
     <string name="update_notification_body">Güncellemeyi indirip yüklemek için Ayarlar’ı açın.</string>
+    <string name="settings_cast_engine">Cast motoru</string>
+    <string name="settings_cast_engine_auto">Otomatik (önerilen)</string>
+    <string name="settings_cast_engine_native">Yerel CastV2 (Play Services olmadan)</string>
+    <string name="settings_cast_engine_auto_summary">Otomatik · varsa Play Services, yoksa Yerel CastV2 kullanır</string>
+    <string name="settings_cast_engine_native_summary">Yerel CastV2 · Google Play Services olmadan doğrudan yerel ağ yayını</string>
+    <string name="cast_native_title">Cihaza yayınla</string>
+    <string name="cast_native_searching">Ağınızdaki Cast cihazları aranıyor…</string>
+    <string name="cast_native_connected">Bağlandı · Yerel CastV2</string>
+    <string name="cast_native_stop">Yayını durdur</string>
+    <string name="cast_native_permission_needed">Cast hoparlör ve ekranlarını bulmak için yerel ağ izni verin.</string>
+    <string name="cast_native_grant_permission">Yerel ağa izin ver</string>
+    <string name="library_reorder_tabs">Kitaplık sekmelerini sırala</string>
+    <string name="library_reorder_tabs_hint">Kitaplık açıldığında varsayılan olarak ilk sekme açılır.</string>
+    <string name="library_reorder_reset">Sıfırla</string>
 </resources>

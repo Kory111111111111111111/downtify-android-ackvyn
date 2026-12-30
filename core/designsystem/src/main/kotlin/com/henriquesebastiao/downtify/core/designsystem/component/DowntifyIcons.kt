@@ -119,6 +119,14 @@ object DowntifyIcons {
 
     @DrawableRes val History = R.drawable.ic_history
 
+    @DrawableRes val Cast = R.drawable.ic_cast
+
+    @DrawableRes val CastConnected = R.drawable.ic_cast_connected
+
+    @DrawableRes val Speaker = R.drawable.ic_speaker
+
+    @DrawableRes val Tv = R.drawable.ic_tv
+
     @DrawableRes val ChevronRight = R.drawable.ic_chevron_right
 
     @DrawableRes val LockOpen = R.drawable.ic_lock_open

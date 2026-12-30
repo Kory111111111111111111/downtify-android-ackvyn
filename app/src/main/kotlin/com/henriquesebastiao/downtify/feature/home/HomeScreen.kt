@@ -140,14 +140,6 @@ fun HomeScreen(
                         )
                     }
                 },
-                actions = {
-                    CircleButton(
-                        DowntifyIcons.Settings,
-                        stringResource(R.string.action_settings),
-                        onOpenSettings,
-                        Modifier.padding(end = Spacing.sm),
-                    )
-                },
             )
         },
     ) { padding ->
@@ -160,9 +152,6 @@ fun HomeScreen(
                 contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                item(key = "status") {
-                    ServerStatusLine(state, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm))
-                }
                 when {
                     state.loading -> item(key = "loading") {
                         Box(Modifier.fillMaxWidth().padding(Spacing.xxl), contentAlignment = Alignment.Center) {

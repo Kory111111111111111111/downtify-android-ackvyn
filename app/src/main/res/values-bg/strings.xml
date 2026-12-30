@@ -583,4 +583,18 @@
     <string name="update_notification_channel_desc">Известява при нова версия на Downtify</string>
     <string name="update_notification_title">Наличен е Downtify (Ackvyn) v%1$s</string>
     <string name="update_notification_body">Отворете Настройки, за да изтеглите и инсталирате.</string>
+    <string name="settings_cast_engine">Cast механизъм</string>
+    <string name="settings_cast_engine_auto">Автоматично (препоръчително)</string>
+    <string name="settings_cast_engine_native">Native CastV2 (без Play Services)</string>
+    <string name="settings_cast_engine_auto_summary">Автоматично · Play Services при наличие, иначе Native CastV2</string>
+    <string name="settings_cast_engine_native_summary">Native CastV2 · директно локално предаване без Google Play Services</string>
+    <string name="cast_native_title">Предаване към устройство</string>
+    <string name="cast_native_searching">Търсене на Cast устройства в мрежата…</string>
+    <string name="cast_native_connected">Свързано · Native CastV2</string>
+    <string name="cast_native_stop">Спиране на предаването</string>
+    <string name="cast_native_permission_needed">Разрешете достъп до локалната мрежа за намиране на Cast устройства.</string>
+    <string name="cast_native_grant_permission">Разреши локална мрежа</string>
+    <string name="library_reorder_tabs">Пренареждане на разделите</string>
+    <string name="library_reorder_tabs_hint">Първият раздел се отваря по подразбиране в Библиотека.</string>
+    <string name="library_reorder_reset">Нулиране</string>
 </resources>

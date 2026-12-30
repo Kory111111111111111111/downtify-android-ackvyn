@@ -1,7 +1,9 @@
 package com.henriquesebastiao.downtify.core.designsystem.component
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
@@ -52,7 +57,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
  * row scrolls sideways and runs to the screen's edges; [contentPadding] keeps the first and last
  * pill on the screen's margins.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun PillTabs(
     tabs: List<String>,
@@ -60,8 +65,10 @@ fun PillTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = Spacing.screen),
+    onLongClick: ((Int) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
     val colors = ToggleButtonDefaults.colors(
         containerColor = scheme.surfaceContainerLowest,
         contentColor = scheme.onSurface,
@@ -94,32 +101,72 @@ fun PillTabs(
                 Modifier.bringIntoViewRequester(requesters[index]),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ToggleButton(
-                    checked = checked,
-                    onCheckedChange = { onSelect(index) },
-                    shapes = shapes,
-                    colors = colors,
-                    contentPadding = PaddingValues(horizontal = Spacing.xl),
-                    modifier = Modifier
-                        .heightIn(min = TAB_HEIGHT)
-                        // A tab, not a checkbox: read as "Albums, tab, selected".
-                        .clearAndSetSemantics {
-                            role = Role.Tab
-                            selected = checked
-                            text = AnnotatedString(label)
-                            onClick {
-                                onSelect(index)
-                                true
-                            }
-                        },
-                ) {
-                    Text(
-                        label.toUpperCase(LocaleList.current),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = LABEL_TRACKING,
-                        maxLines = 1,
-                    )
+                if (onLongClick != null) {
+                    Surface(
+                        color = if (checked) scheme.primary else scheme.surfaceContainerLowest,
+                        contentColor = if (checked) scheme.onPrimary else scheme.onSurface,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .heightIn(min = TAB_HEIGHT)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                onClick = { onSelect(index) },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onLongClick(index)
+                                },
+                            )
+                            .clearAndSetSemantics {
+                                role = Role.Tab
+                                selected = checked
+                                text = AnnotatedString(label)
+                                onClick {
+                                    onSelect(index)
+                                    true
+                                }
+                            },
+                    ) {
+                        Box(
+                            Modifier.padding(horizontal = Spacing.xl),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label.toUpperCase(LocaleList.current),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                                letterSpacing = LABEL_TRACKING,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                } else {
+                    ToggleButton(
+                        checked = checked,
+                        onCheckedChange = { onSelect(index) },
+                        shapes = shapes,
+                        colors = colors,
+                        contentPadding = PaddingValues(horizontal = Spacing.xl),
+                        modifier = Modifier
+                            .heightIn(min = TAB_HEIGHT)
+                            // A tab, not a checkbox: read as "Albums, tab, selected".
+                            .clearAndSetSemantics {
+                                role = Role.Tab
+                                selected = checked
+                                text = AnnotatedString(label)
+                                onClick {
+                                    onSelect(index)
+                                    true
+                                }
+                            },
+                    ) {
+                        Text(
+                            label.toUpperCase(LocaleList.current),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                            letterSpacing = LABEL_TRACKING,
+                            maxLines = 1,
+                        )
+                    }
                 }
                 val width by animateDpAsState(
                     if (checked) INDICATOR_WIDTH else 0.dp,

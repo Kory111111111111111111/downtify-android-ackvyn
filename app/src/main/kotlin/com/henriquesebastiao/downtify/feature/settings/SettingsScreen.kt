@@ -61,6 +61,7 @@ import com.henriquesebastiao.downtify.BuildConfig
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
+import com.henriquesebastiao.downtify.core.data.settings.CastEngine
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
 import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
@@ -174,6 +175,7 @@ fun SettingsRoute(
             },
             onInstallUpdate = ::installApk,
             onAutoCheckUpdates = viewModel::setAutoCheckUpdates,
+            onCastEngine = viewModel::setCastEngine,
         ),
         modifier = modifier,
     )
@@ -207,6 +209,7 @@ data class SettingsActions(
     val onDownloadUpdate: (ReleaseInfo) -> Unit = {},
     val onInstallUpdate: (File) -> Unit = {},
     val onAutoCheckUpdates: (Boolean) -> Unit = {},
+    val onCastEngine: (CastEngine) -> Unit = {},
 )
 
 private enum class SettingsDialog {
@@ -219,6 +222,7 @@ private enum class SettingsDialog {
     ClientCertificate,
     Unpair,
     UpdateAvailable,
+    CastEngine,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -344,7 +348,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
 
         SettingsDialog.ReadAhead -> ChoiceDialog(
             title = stringResource(R.string.settings_read_ahead),
-            options = listOf(0, 1, 2, 3),
+            options = listOf(0, 1, 2, 3, 4, 5),
             selected = state.settings.readAhead.tracks,
             label = { readAheadLabel(it) },
             onSelect = actions.onReadAhead,
@@ -364,6 +368,22 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                 )
             }
         }
+
+        SettingsDialog.CastEngine -> ChoiceDialog(
+            title = stringResource(R.string.settings_cast_engine),
+            options = CastEngine.entries,
+            selected = state.settings.castEngine,
+            label = {
+                stringResource(
+                    when (it) {
+                        CastEngine.Auto -> R.string.settings_cast_engine_auto
+                        CastEngine.Native -> R.string.settings_cast_engine_native
+                    },
+                )
+            },
+            onSelect = actions.onCastEngine,
+            onDismiss = { dialog = null },
+        )
 
         SettingsDialog.StreamCache -> CacheLimitDialog(
             state.settings.readAhead.cacheMb,
@@ -556,6 +576,17 @@ private fun playbackRows(
         icon = DowntifyIcons.Cellular,
         enabled = state.transcoding.available,
         action = RowAction.Click({ open(SettingsDialog.MobileQuality) }),
+    ),
+    GroupedRow(
+        title = stringResource(R.string.settings_cast_engine),
+        summary = stringResource(
+            when (state.settings.castEngine) {
+                CastEngine.Auto -> R.string.settings_cast_engine_auto_summary
+                CastEngine.Native -> R.string.settings_cast_engine_native_summary
+            },
+        ),
+        icon = DowntifyIcons.Cast,
+        action = RowAction.Click({ open(SettingsDialog.CastEngine) }),
     ),
 )
 

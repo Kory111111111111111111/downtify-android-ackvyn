@@ -8,6 +8,7 @@ import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
+import com.henriquesebastiao.downtify.core.data.settings.CastEngine
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
@@ -103,6 +104,7 @@ class SettingsViewModel @Inject constructor(
     fun setReadAhead(tracks: Int) = launch { settings.setReadAhead(tracks) }
     fun setStreamCacheMb(mb: Int) = launch { settings.setStreamCacheMb(mb) }
     fun setReadAheadMobile(enabled: Boolean) = launch { settings.setReadAheadMobile(enabled) }
+    fun setCastEngine(value: CastEngine) = launch { settings.setCastEngine(value) }
     fun setAutoCheckUpdates(enabled: Boolean) = launch {
         settings.setAutoCheckUpdates(enabled)
         if (enabled) UpdateScheduler.schedule(appContext) else UpdateScheduler.cancel(appContext)

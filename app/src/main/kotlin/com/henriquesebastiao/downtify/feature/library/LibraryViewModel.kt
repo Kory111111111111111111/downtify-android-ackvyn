@@ -44,6 +44,7 @@ data class PlaylistItem(
 data class LibraryUiState(
     val loading: Boolean = true,
     val tab: LibraryTab = LibraryTab.Songs,
+    val tabOrder: List<LibraryTab> = LibraryTab.entries,
     val layout: LibraryLayout = LibraryLayout.Grid,
     val sort: LibrarySort = LibrarySort.RecentlyAdded,
     val sortDescending: Boolean = sort.descendingByDefault,
@@ -98,7 +99,14 @@ class LibraryViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val tab = savedState.getStateFlow(KEY_TAB, LibraryTab.Songs.name)
+    private val tab = savedState.getStateFlow<String?>(KEY_TAB, null)
+
+    private val tabOrder = settings.settings
+        .map { prefs ->
+            val mapped = prefs.libraryTabOrder.mapNotNull { name -> LibraryTab.entries.firstOrNull { it.name == name } }
+            (mapped + LibraryTab.entries.filterNot { it in mapped }).distinct()
+        }
+        .distinctUntilChanged()
 
     /** Only the catalog and sort order can change these sorted lists. */
     private val sorted = combine(
@@ -130,12 +138,16 @@ class LibraryViewModel @Inject constructor(
 
     val uiState: StateFlow<LibraryUiState> = combine(
         content,
-        tab,
+        combine(tab, tabOrder, ::Pair),
         library.syncStatus,
         player.nowPlaying,
-    ) { content, tabName, syncStatus, playing ->
+    ) { content, (tabName, order), syncStatus, playing ->
+        val resolvedTab = tabName?.let { n -> LibraryTab.entries.firstOrNull { it.name == n } }
+            ?: order.firstOrNull()
+            ?: LibraryTab.Songs
         content.copy(
-            tab = LibraryTab.entries.firstOrNull { it.name == tabName } ?: LibraryTab.Songs,
+            tab = resolvedTab,
+            tabOrder = order,
             refreshing = syncStatus == SyncStatus.Syncing,
             currentTrackId = playing.trackId,
             isPlaying = playing.isPlaying,
@@ -145,6 +157,10 @@ class LibraryViewModel @Inject constructor(
 
     fun selectTab(value: LibraryTab) {
         savedState[KEY_TAB] = value.name
+    }
+
+    fun setTabOrder(order: List<LibraryTab>) {
+        viewModelScope.launch { settings.setLibraryTabOrder(order.map { it.name }) }
     }
 
     fun setSort(value: LibrarySort) {

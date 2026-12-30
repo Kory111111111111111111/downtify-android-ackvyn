@@ -87,6 +87,7 @@ import com.henriquesebastiao.downtify.core.player.PlaybackError
 import com.henriquesebastiao.downtify.core.player.PlayerState
 import com.henriquesebastiao.downtify.core.player.PlayingEpisode
 import com.henriquesebastiao.downtify.core.player.RepeatMode
+import com.henriquesebastiao.downtify.core.player.castv2.ActiveCastBackend
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -113,6 +114,7 @@ data class NowPlayingActions(
     /** Moves the synced lyrics this many ms later (earlier when negative). */
     val onShiftLyrics: (Long) -> Unit = {},
     val onResetLyrics: () -> Unit = {},
+    val onOpenNativeCast: () -> Unit = {},
 )
 
 /**
@@ -139,6 +141,8 @@ fun NowPlayingScreen(
     hasLibraryCopy: Boolean = false,
     libraryTrack: Track? = null,
     coverModifier: Modifier = Modifier,
+    castBackend: ActiveCastBackend = ActiveCastBackend.Gms,
+    nativeCastConnected: Boolean = false,
 ) {
     val track = state.track
     val episode = state.episode
@@ -169,6 +173,8 @@ fun NowPlayingScreen(
                         actions = actions,
                         lyrics = episode == null && (stream == null || hasLibraryCopy),
                         queue = episode == null,
+                        castBackend = castBackend,
+                        nativeCastConnected = nativeCastConnected,
                     )
                     // The cover takes whatever the rest leaves, square; horizontal swipe skips tracks.
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -231,6 +237,8 @@ private fun Header(
     actions: NowPlayingActions,
     lyrics: Boolean,
     queue: Boolean,
+    castBackend: ActiveCastBackend,
+    nativeCastConnected: Boolean,
 ) {
     Row(
         Modifier.fillMaxWidth().height(64.dp),
@@ -278,10 +286,19 @@ private fun Header(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            CompositionLocalProvider(LocalContentColor provides playerContent()) {
-                MediaRouteButton(
-                    state = rememberMediaRouteButtonState(),
-                    modifier = Modifier.size(width = 56.dp, height = 48.dp),
+            if (castBackend == ActiveCastBackend.Gms) {
+                CompositionLocalProvider(LocalContentColor provides playerContent()) {
+                    MediaRouteButton(
+                        state = rememberMediaRouteButtonState(),
+                        modifier = Modifier.size(width = 56.dp, height = 48.dp),
+                    )
+                }
+            } else {
+                HeaderButton(
+                    if (nativeCastConnected) DowntifyIcons.CastConnected else DowntifyIcons.Cast,
+                    stringResource(R.string.cast_native_title),
+                    actions.onOpenNativeCast,
+                    CircleShape,
                 )
             }
             if (lyrics) {

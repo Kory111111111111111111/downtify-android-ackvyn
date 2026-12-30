@@ -24,6 +24,9 @@ import com.henriquesebastiao.downtify.core.model.PodcastShow
 import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import com.henriquesebastiao.downtify.core.player.castv2.CastV2Device
+import com.henriquesebastiao.downtify.core.player.castv2.NativeCastStateHolder
+import com.henriquesebastiao.downtify.core.player.castv2.NativeCastUiState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,6 +68,7 @@ class PlayerController @Inject constructor(
     private val sessions: SessionStore,
     private val resolver: StreamResolver,
     private val readAhead: ReadAheadBuffer,
+    private val nativeCastStateHolder: NativeCastStateHolder,
     @ApplicationScope scope: CoroutineScope,
 ) {
     private val main = CoroutineScope(scope.coroutineContext + Dispatchers.Main.immediate)
@@ -77,6 +81,9 @@ class PlayerController @Inject constructor(
 
     /** Everything, position ticks included (twice a second while playing): collect it only where shown. */
     val state: StateFlow<PlayerState> = mutableState.asStateFlow()
+
+    /** State of the GMS-free Native CastV2 connection, observed by Now Playing's Cast sheet. */
+    val nativeCastState: StateFlow<NativeCastUiState> = nativeCastStateHolder.state
 
     /** Whether anything is loaded, for the shell (which must not recompose on every tick). */
     val hasMedia: StateFlow<Boolean> = mutableState
@@ -319,6 +326,40 @@ class PlayerController @Inject constructor(
     }
 
     fun dismissError() = mutableState.update { it.copy(error = null) }
+
+    fun connectNativeCast(device: CastV2Device) {
+        main.launch {
+            val ctrl = controller ?: return@launch
+            val args = Bundle().apply {
+                putString(PlaybackService.EXTRA_CAST_ID, device.id)
+                putString(PlaybackService.EXTRA_CAST_NAME, device.name)
+                putString(PlaybackService.EXTRA_CAST_MODEL, device.model)
+                putString(PlaybackService.EXTRA_CAST_HOST, device.host)
+                putInt(PlaybackService.EXTRA_CAST_PORT, device.port)
+                putBoolean(PlaybackService.EXTRA_CAST_IS_DISPLAY, device.isDisplay)
+            }
+            ctrl.sendCustomCommand(SessionCommand(PlaybackService.ACTION_NATIVE_CAST_CONNECT, Bundle.EMPTY), args)
+        }
+    }
+
+    fun disconnectNativeCast() {
+        main.launch {
+            controller?.sendCustomCommand(
+                SessionCommand(PlaybackService.ACTION_NATIVE_CAST_DISCONNECT, Bundle.EMPTY),
+                Bundle.EMPTY,
+            )
+        }
+    }
+
+    fun setNativeCastVolume(level: Float) {
+        main.launch {
+            val args = Bundle().apply { putFloat(PlaybackService.EXTRA_CAST_VOLUME, level.coerceIn(0f, 1f)) }
+            controller?.sendCustomCommand(
+                SessionCommand(PlaybackService.ACTION_NATIVE_CAST_VOLUME, Bundle.EMPTY),
+                args,
+            )
+        }
+    }
 
     private fun command(block: (MediaController) -> Unit) {
         main.launch { block(connect()) }

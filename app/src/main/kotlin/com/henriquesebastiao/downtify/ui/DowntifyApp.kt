@@ -8,7 +8,13 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +88,7 @@ import com.henriquesebastiao.downtify.feature.library.LibraryRoute
 import com.henriquesebastiao.downtify.feature.player.ExpandingPlayer
 import com.henriquesebastiao.downtify.feature.player.LyricsScreen
 import com.henriquesebastiao.downtify.feature.player.MiniPlayer
+import com.henriquesebastiao.downtify.feature.player.NativeCastSheet
 import com.henriquesebastiao.downtify.feature.player.NowPlayingActions
 import com.henriquesebastiao.downtify.feature.player.NowPlayingScreen
 import com.henriquesebastiao.downtify.feature.player.PlayerExpansion
@@ -110,6 +117,7 @@ import com.henriquesebastiao.downtify.ui.navigation.ArtistRoute as ArtistDestina
 import com.henriquesebastiao.downtify.ui.navigation.DiscoverRoute as DiscoverDestination
 import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerDestination
+import com.henriquesebastiao.downtify.ui.navigation.DrawerViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FloatingNavBar
 import com.henriquesebastiao.downtify.ui.navigation.HomeRoute as HomeDestination
 import com.henriquesebastiao.downtify.ui.navigation.LibraryRoute as LibraryDestination
@@ -208,6 +216,8 @@ private fun MainShell() {
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
     val trash: MoveToTrashViewModel = hiltViewModel()
     val trashOn by trash.canManage.collectAsStateWithLifecycle()
+    val drawerVm: DrawerViewModel = hiltViewModel()
+    val drawerStatus by drawerVm.statusState.collectAsStateWithLifecycle()
     AppDrawer(
         drawerState = drawerState,
         selected = DrawerDestination.entries.firstOrNull { destination?.hasRoute(it.route::class) == true },
@@ -216,6 +226,14 @@ private fun MainShell() {
             navController.navigate(item.route) { launchSingleTop = true }
         },
         destinations = DrawerDestination.entries.filter { trashOn || !it.trashOnly },
+        statusState = drawerStatus,
+        onRefreshSync = drawerVm::refreshSync,
+        onOpenSettings = {
+            scope.launch { drawerState.close() }
+            navController.navigate(SettingsDestination) { launchSingleTop = true }
+        },
+        settingsSelected = onSettings,
+        gesturesEnabled = !expansion.showing,
     ) {
         Box(Modifier.fillMaxSize()) {
             NavigationSuiteScaffold(
@@ -305,7 +323,26 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
     val toAlbum: (String) -> Unit = { navController.navigate(AlbumRoute(it)) }
     val toArtist: (String) -> Unit = { navController.navigate(ArtistDestination(it)) }
     val toPlaylist: (String) -> Unit = { navController.navigate(PlaylistRoute(it)) }
-    NavHost(navController = navController, startDestination = HomeDestination) {
+    NavHost(
+        navController = navController,
+        startDestination = HomeDestination,
+        enterTransition = {
+            slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 5 } +
+                fadeIn(tween(220, easing = FastOutSlowInEasing))
+        },
+        exitTransition = {
+            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 } +
+                fadeOut(tween(180, easing = FastOutSlowInEasing))
+        },
+        popEnterTransition = {
+            slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 10 } +
+                fadeIn(tween(220, easing = FastOutSlowInEasing))
+        },
+        popExitTransition = {
+            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 4 } +
+                fadeOut(tween(180, easing = FastOutSlowInEasing))
+        },
+    ) {
         composable<HomeDestination> {
             HomeRoute(
                 onOpenMenu = onOpenMenu,
@@ -452,14 +489,18 @@ private fun NowPlayingOverlay(
     val serverName by player.serverName.collectAsStateWithLifecycle()
     val lyrics by player.lyrics.collectAsStateWithLifecycle()
     val lyricsOffset by player.lyricsOffset.collectAsStateWithLifecycle()
+    val castBackend by player.activeCastBackend.collectAsStateWithLifecycle()
+    val nativeCastState by player.nativeCastState.collectAsStateWithLifecycle()
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var nativeCastOpen by rememberSaveable { mutableStateOf(false) }
     val open = expansion.expanded
 
     LaunchedEffect(open) {
         if (!open) {
             queueOpen = false
             lyricsOpen = false
+            nativeCastOpen = false
         }
     }
     BackHandler(enabled = open && queueOpen) { queueOpen = false }
@@ -499,6 +540,7 @@ private fun NowPlayingOverlay(
             onSkipForward = player::skipForward,
             onCycleSpeed = player::cycleSpeed,
             onGoToShow = { onNavigate(ShowDestination(it)) },
+            onOpenNativeCast = { nativeCastOpen = true },
         )
     }
 
@@ -531,9 +573,24 @@ private fun NowPlayingOverlay(
                 libraryTrack = streamTrack,
                 actions = controls,
                 coverModifier = coverModifier,
+                castBackend = castBackend,
+                nativeCastConnected = nativeCastState.connected,
             )
         },
     )
+
+    if (nativeCastOpen) {
+        val devices by remember(player) { player.discoverNativeCastDevices() }
+            .collectAsStateWithLifecycle(initialValue = emptyList())
+        NativeCastSheet(
+            castState = nativeCastState,
+            devices = devices,
+            onSelectDevice = player::connectNativeCast,
+            onDisconnect = player::disconnectNativeCast,
+            onVolumeChange = player::setNativeCastVolume,
+            onDismiss = { nativeCastOpen = false },
+        )
+    }
 
     // The queue unfolds over Now Playing from its queue button, as in Spotify.
     AnimatedVisibility(

@@ -8,6 +8,9 @@ import com.henriquesebastiao.downtify.core.model.StreamQuality
 
 enum class ThemeMode { System, Dark, Light }
 
+/** Which Cast engine to use: Auto uses GMS Cast when available and falls back to Native CastV2. */
+enum class CastEngine { Auto, Native }
+
 enum class LibraryLayout { Grid, List }
 
 enum class LibrarySort {
@@ -46,9 +49,14 @@ data class UserSettings(
     val readAhead: ReadAheadPolicy = ReadAheadPolicy(),
     /** Periodically check GitHub releases and notify when a newer APK is available. */
     val autoCheckUpdates: Boolean = true,
+    /** Cast backend preference: Auto (GMS with Native CastV2 fallback) or forced Native CastV2. */
+    val castEngine: CastEngine = CastEngine.Auto,
+    /** Custom order of Library tabs (names of LibraryTab entries). */
+    val libraryTabOrder: List<String> = DEFAULT_LIBRARY_TAB_ORDER,
 ) {
     companion object {
         const val DEFAULT_OFFLINE_LIMIT = 8_000_000_000L
+        val DEFAULT_LIBRARY_TAB_ORDER = listOf("Songs", "Albums", "Artists", "Playlists")
 
         /** The choices Settings offers, in bytes (decimal GB, like the system's storage screen). */
         val OFFLINE_LIMITS = listOf(1L, 2L, 4L, 8L, 16L, 32L, 64L).map { it * 1_000_000_000L } +

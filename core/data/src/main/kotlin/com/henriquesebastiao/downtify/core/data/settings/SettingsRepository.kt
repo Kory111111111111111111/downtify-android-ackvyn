@@ -46,6 +46,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
                 prefs[READ_AHEAD_MOBILE] ?: defaults.readAhead.mobile,
             ).normalized(),
             autoCheckUpdates = prefs[AUTO_CHECK_UPDATES] ?: defaults.autoCheckUpdates,
+            castEngine = enumOr(prefs[CAST_ENGINE], defaults.castEngine),
+            libraryTabOrder = normalizeTabOrder(prefs[LIBRARY_TAB_ORDER]),
         )
     }
 
@@ -116,7 +118,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     }
 
     suspend fun setReadAhead(tracks: Int) {
-        store.edit { it[READ_AHEAD] = tracks.coerceIn(0, 3) }
+        store.edit { it[READ_AHEAD] = tracks.coerceIn(0, ReadAheadPolicy.MAX_TRACKS) }
     }
 
     suspend fun setStreamCacheMb(mb: Int) {
@@ -129,6 +131,22 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
 
     suspend fun setAutoCheckUpdates(enabled: Boolean) {
         store.edit { it[AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    suspend fun setCastEngine(value: CastEngine) {
+        store.edit { it[CAST_ENGINE] = value.name }
+    }
+
+    suspend fun setLibraryTabOrder(order: List<String>) {
+        val normalized = normalizeTabOrder(order.joinToString(","))
+        store.edit { it[LIBRARY_TAB_ORDER] = normalized.joinToString(",") }
+    }
+
+    private fun normalizeTabOrder(raw: String?): List<String> {
+        val defaults = UserSettings.DEFAULT_LIBRARY_TAB_ORDER
+        if (raw.isNullOrBlank()) return defaults
+        val parsed = raw.split(',').map { it.trim() }.filter { it in defaults }.distinct()
+        return parsed + defaults.filterNot { it in parsed }
     }
 
     /** A stable id for this install, sent as the WebSocket's `client_id`. */
@@ -163,5 +181,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val STREAM_CACHE_MB = intPreferencesKey("stream_cache_mb")
         val READ_AHEAD_MOBILE = booleanPreferencesKey("read_ahead_mobile")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val CAST_ENGINE = stringPreferencesKey("cast_engine")
+        val LIBRARY_TAB_ORDER = stringPreferencesKey("library_tab_order")
     }
 }

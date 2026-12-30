@@ -56,4 +56,29 @@ class AppDrawerTest {
         show(DrawerValue.Open, selected = DrawerDestination.Downloads)
         compose.onNodeWithText("Downloads").assertIsSelected()
     }
+
+    @Test
+    fun showsSyncStatusAndSettingsFooterWhenOpen() {
+        var settingsClicks = 0
+        var syncClicks = 0
+        compose.setContent {
+            DowntifyTheme {
+                AppDrawer(
+                    rememberDrawerState(DrawerValue.Open),
+                    selected = null,
+                    onSelect = {},
+                    statusState = DrawerStatusState(
+                        serverName = "nas.local",
+                        status = com.henriquesebastiao.downtify.feature.home.ServerStatus.Streaming,
+                    ),
+                    onRefreshSync = { syncClicks++ },
+                    onOpenSettings = { settingsClicks++ },
+                ) { Text("Home page") }
+            }
+        }
+        compose.onNodeWithText("Streaming from nas.local").assertIsDisplayed().performClick()
+        assertEquals(1, syncClicks)
+        compose.onNodeWithText("Settings").assertIsDisplayed().performClick()
+        assertEquals(1, settingsClicks)
+    }
 }

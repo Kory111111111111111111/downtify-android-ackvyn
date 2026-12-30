@@ -19,6 +19,7 @@ keystore.properties
 
 # Local notes
 AGENTS.md
+stufftoinvestigate.md
 commit-message.md
 release-notes.md
 # Created by https://www.toptal.com/developers/gitignore/api/kotlin
