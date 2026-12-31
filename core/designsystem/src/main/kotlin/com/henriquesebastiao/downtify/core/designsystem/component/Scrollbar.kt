@@ -1,6 +1,8 @@
 package com.henriquesebastiao.downtify.core.designsystem.component
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +43,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.ScrollMetrics
 import com.henriquesebastiao.downtify.core.model.ScrollTarget
 import com.henriquesebastiao.downtify.core.model.ScrollThumb
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -52,14 +56,24 @@ import kotlinx.coroutines.launch
 @Composable
 fun VerticalScrollbar(state: LazyListState, modifier: Modifier = Modifier) {
     val source = remember(state) { ListSource(state) }
-    VerticalScrollbar(source, visible = state.canScrollForward || state.canScrollBackward, modifier)
+    VerticalScrollbar(
+        source = source,
+        visible = state.canScrollForward || state.canScrollBackward,
+        scrolling = state.isScrollInProgress,
+        modifier = modifier,
+    )
 }
 
 /** [VerticalScrollbar] for a lazy grid: it moves a row at a time. */
 @Composable
 fun VerticalScrollbar(state: LazyGridState, modifier: Modifier = Modifier) {
     val source = remember(state) { GridSource(state) }
-    VerticalScrollbar(source, visible = state.canScrollForward || state.canScrollBackward, modifier)
+    VerticalScrollbar(
+        source = source,
+        visible = state.canScrollForward || state.canScrollBackward,
+        scrolling = state.isScrollInProgress,
+        modifier = modifier,
+    )
 }
 
 /** How wide the scrollbar's touch area is: the room to leave for it at the list's end. */
@@ -67,13 +81,34 @@ val ScrollbarTouchWidth = 24.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun VerticalScrollbar(source: ScrollSource, visible: Boolean, modifier: Modifier) {
+private fun VerticalScrollbar(
+    source: ScrollSource,
+    visible: Boolean,
+    scrolling: Boolean,
+    modifier: Modifier,
+) {
     if (!visible) return
     val scheme = MaterialTheme.colorScheme
     val thumbColor = scheme.primary
     val trackColor = scheme.secondaryContainer
     val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
+    var active by remember { mutableStateOf(false) }
+
+    LaunchedEffect(scrolling, dragging) {
+        if (scrolling || dragging) {
+            active = true
+        } else {
+            delay(HIDE_DELAY_MS)
+            active = false
+        }
+    }
+
+    val barAlpha by animateFloatAsState(
+        targetValue = if (active || dragging) 1f else 0f,
+        animationSpec = tween(durationMillis = if (active || dragging) FADE_IN_MS else FADE_OUT_MS),
+        label = "scrollbarAlpha",
+    )
     val thumbWidth by animateDpAsState(
         if (dragging) THUMB_WIDTH_DRAGGED else BAR_WIDTH,
         MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -93,12 +128,16 @@ private fun VerticalScrollbar(source: ScrollSource, visible: Boolean, modifier: 
             .fillMaxHeight()
             .width(ScrollbarTouchWidth)
             .pointerInput(source) {
-                detectTapGestures { jump(it.y, size.height.toFloat(), MIN_THUMB.toPx()) }
+                detectTapGestures {
+                    active = true
+                    jump(it.y, size.height.toFloat(), MIN_THUMB.toPx())
+                }
             }
             .pointerInput(source) {
                 detectVerticalDragGestures(
                     onDragStart = {
                         dragging = true
+                        active = true
                         jump(it.y, size.height.toFloat(), MIN_THUMB.toPx())
                     },
                     onDragEnd = { dragging = false },
@@ -110,22 +149,21 @@ private fun VerticalScrollbar(source: ScrollSource, visible: Boolean, modifier: 
             }
             // Drawn from the list's state in the draw phase: scrolling redraws it, never recomposes it.
             .drawBehind {
+                if (barAlpha <= 0.01f) return@drawBehind
                 val metrics = source.metrics() ?: return@drawBehind
                 val thumb = ScrollThumb.of(size.height, metrics.visibleShare, metrics.progress, MIN_THUMB.toPx())
-                val gap = GAP.toPx()
-                pill(0f, thumb.top - gap, BAR_WIDTH.toPx(), trackColor)
-                pill(thumb.top + thumb.length + gap, size.height, BAR_WIDTH.toPx(), trackColor)
-                pill(thumb.top, thumb.top + thumb.length, thumbWidth.toPx(), thumbColor)
+                val renderedThumbColor = thumbColor.copy(alpha = barAlpha * if (dragging) 1f else IDLE_SCROLL_ALPHA)
+                pill(thumb.top, thumb.top + thumb.length, thumbWidth.toPx(), EDGE_INSET.toPx(), renderedThumbColor)
             },
     )
 }
 
-/** A vertical pill from [top] to [bottom], centered; none when there's no room for its round ends. */
-private fun DrawScope.pill(top: Float, bottom: Float, width: Float, color: Color) {
+/** A vertical pill from [top] to [bottom], inset from the trailing edge; none when too short. */
+private fun DrawScope.pill(top: Float, bottom: Float, width: Float, edgeInset: Float, color: Color) {
     if (bottom - top < width) return
     drawRoundRect(
         color = color,
-        topLeft = Offset((size.width - width) / 2, top),
+        topLeft = Offset(size.width - width - edgeInset, top),
         size = Size(width, bottom - top),
         cornerRadius = CornerRadius(width / 2),
     )
@@ -192,10 +230,14 @@ private class GridSource(private val state: LazyGridState) : ScrollSource {
     override suspend fun scrollTo(target: ScrollTarget) = state.scrollToItem(target.line * columns, target.offset)
 }
 
-private val BAR_WIDTH = 8.dp
-private val THUMB_WIDTH_DRAGGED = 12.dp
+private val BAR_WIDTH = 3.dp
+private val THUMB_WIDTH_DRAGGED = 6.dp
+private val EDGE_INSET = 4.dp
 private val MIN_THUMB = 48.dp
-private val GAP = 4.dp
+private const val IDLE_SCROLL_ALPHA = 0.72f
+private const val FADE_IN_MS = 120
+private const val FADE_OUT_MS = 320
+private const val HIDE_DELAY_MS = 900L
 
 @PhonePreviews
 @Composable

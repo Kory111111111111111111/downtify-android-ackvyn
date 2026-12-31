@@ -11,3 +11,15 @@
 # Continuation<Object>: the call then failed to convert the body after the server had saved
 # the like, and the app undid it. Keep the DTO classes themselves; their names may still change.
 -keep,allowobfuscation class com.henriquesebastiao.downtify.core.network.dto.**
+
+# SettingsRepository persists enum settings by their .name and restores them with
+# enumValues<E>().firstOrNull { it.name == value }. Keep enum constants and values()/valueOf()
+# intact so R8 cannot strip or fold entries across release builds and reset user customizations.
+-keepclassmembers enum com.henriquesebastiao.downtify.core.data.settings.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.henriquesebastiao.downtify.core.model.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

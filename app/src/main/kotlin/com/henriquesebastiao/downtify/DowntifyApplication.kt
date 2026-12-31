@@ -12,13 +12,19 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
+import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
 import com.henriquesebastiao.downtify.core.network.di.DefaultClient
+import com.henriquesebastiao.downtify.ui.common.AppIconSwitcher
 import com.henriquesebastiao.downtify.update.UpdateScheduler
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 @HiltAndroidApp
@@ -33,6 +39,12 @@ class DowntifyApplication :
 
     @Inject lateinit var offline: OfflineRepository
 
+    @Inject lateinit var settings: SettingsRepository
+
+    @Inject
+    @ApplicationScope
+    lateinit var appScope: CoroutineScope
+
     @Inject
     @DefaultClient
     lateinit var httpClient: Lazy<OkHttpClient>
@@ -46,6 +58,10 @@ class DowntifyApplication :
         syncCoordinator.start()
         offline.start()
         UpdateScheduler.schedule(this)
+        // Re-apply saved launcher icon alias after updates in case the package manager or launcher reset it.
+        appScope.launch {
+            runCatching { AppIconSwitcher.apply(this@DowntifyApplication, settings.settings.first().appIcon) }
+        }
     }
 
     /** Covers load through the app's OkHttp client, so they carry the device token. */
