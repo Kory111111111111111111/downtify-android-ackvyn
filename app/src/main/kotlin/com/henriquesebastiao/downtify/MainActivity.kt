@@ -28,6 +28,8 @@ import com.henriquesebastiao.downtify.core.model.AppFont
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.ui.DowntifyApp
 import com.henriquesebastiao.downtify.ui.common.LocalPlayerArtworkStyle
+import com.henriquesebastiao.downtify.ui.common.LocalShowLyricsControls
+import com.henriquesebastiao.downtify.ui.common.LocalShowPlaybackDetails
 import com.henriquesebastiao.downtify.ui.common.LocalTrackSwipeActions
 import com.henriquesebastiao.downtify.ui.common.LocalVinylWearEnabled
 import com.henriquesebastiao.downtify.ui.common.TrackSwipePrefs
@@ -117,6 +119,8 @@ class MainActivity : ComponentActivity() {
                     LocalTrackSwipeActions provides swipePrefs,
                     LocalPlayerArtworkStyle provides (settings?.playerArtworkStyle ?: PlayerArtworkStyle.Cover),
                     LocalVinylWearEnabled provides (settings?.vinylWearEnabled ?: true),
+                    LocalShowPlaybackDetails provides (settings?.showPlaybackDetails ?: false),
+                    LocalShowLyricsControls provides (settings?.showLyricsControls ?: false),
                 ) {
                     DowntifyApp(viewModel = viewModel)
                 }

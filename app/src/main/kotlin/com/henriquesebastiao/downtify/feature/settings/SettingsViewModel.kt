@@ -121,6 +121,8 @@ class SettingsViewModel @Inject constructor(
     fun setPlayerArtworkStyle(value: com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle) =
         launch { settings.setPlayerArtworkStyle(value) }
     fun setVinylWearEnabled(enabled: Boolean) = launch { settings.setVinylWearEnabled(enabled) }
+    fun setShowPlaybackDetails(enabled: Boolean) = launch { settings.setShowPlaybackDetails(enabled) }
+    fun setShowLyricsControls(enabled: Boolean) = launch { settings.setShowLyricsControls(enabled) }
     fun setAutoCheckUpdates(enabled: Boolean) = launch {
         settings.setAutoCheckUpdates(enabled)
         if (enabled) UpdateScheduler.schedule(appContext) else UpdateScheduler.cancel(appContext)

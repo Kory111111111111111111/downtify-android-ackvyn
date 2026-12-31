@@ -689,4 +689,8 @@
     <string name="settings_version_history_error">Could not load version history from GitHub.</string>
     <string name="settings_vinyl_wear">Vinyl record wear</string>
     <string name="settings_vinyl_wear_summary">Records slowly show subtle wear marks as you listen to a track more</string>
+    <string name="settings_show_playback_details">Show playback details</string>
+    <string name="settings_show_playback_details_summary">Show streaming source and buffer count on Now Playing</string>
+    <string name="settings_show_lyrics_controls">Show controls in lyrics</string>
+    <string name="settings_show_lyrics_controls_summary">Display play/pause and seek bar over the bottom of lyrics</string>
 </resources>

@@ -106,6 +106,7 @@ import com.henriquesebastiao.downtify.core.model.Lyrics
 import com.henriquesebastiao.downtify.core.model.LyricsTiming
 import com.henriquesebastiao.downtify.core.model.formatDuration
 import com.henriquesebastiao.downtify.core.player.PlayerState
+import com.henriquesebastiao.downtify.ui.common.LocalShowLyricsControls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -134,9 +135,10 @@ fun LyricsScreen(
 ) {
     var static by rememberSaveable { mutableStateOf(false) }
     var adjusting by rememberSaveable { mutableStateOf(false) }
+    val showControls = LocalShowLyricsControls.current
     // How much of the bottom the floating controls cover: the words can scroll out from under them.
     var controlsHeight by remember { mutableIntStateOf(0) }
-    val covered = with(LocalDensity.current) { controlsHeight.toDp() }
+    val covered = if (showControls) with(LocalDensity.current) { controlsHeight.toDp() } else Spacing.xl
 
     CoverTheme(playingCoverUrl(state)) {
         val scheme = MaterialTheme.colorScheme
@@ -191,14 +193,16 @@ fun LyricsScreen(
                         }
                     }
                 }
-                FloatingControls(
-                    state,
-                    controls,
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = MAX_WIDTH)
-                        .onSizeChanged { controlsHeight = it.height },
-                )
+                if (showControls) {
+                    FloatingControls(
+                        state,
+                        controls,
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = MAX_WIDTH)
+                            .onSizeChanged { controlsHeight = it.height },
+                    )
+                }
             }
         }
     }

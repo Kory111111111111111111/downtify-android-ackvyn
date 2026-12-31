@@ -51,7 +51,6 @@ class NowPlayingEpisodeTest {
                 )
             }
         }
-        compose.onNodeWithText("PODCAST").assertIsDisplayed()
         compose.onNodeWithText("The Sweetest Thing").assertIsDisplayed()
         compose.onNodeWithText("1.25×").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back 10 seconds").performClick()
@@ -67,8 +66,8 @@ class NowPlayingEpisodeTest {
         compose.onNodeWithContentDescription("Queue").assertDoesNotExist()
         compose.onNodeWithContentDescription("Shuffle off").assertDoesNotExist()
 
-        // The header (the show's name under "PODCAST") opens the show.
-        compose.onNodeWithText("PODCAST").performClick()
+        // Tapping the show's name opens the show.
+        compose.onNodeWithText("Radiolab").performClick()
         assertEquals(1L, show)
     }
 }

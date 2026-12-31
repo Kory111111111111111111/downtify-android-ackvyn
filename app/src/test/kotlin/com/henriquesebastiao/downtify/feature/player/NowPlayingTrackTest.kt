@@ -63,18 +63,15 @@ class NowPlayingTrackTest {
     @Test
     fun theWholeLibraryIsJustNowPlaying() {
         show(playing(context = PlaybackContext(PlaybackContextType.Songs, "", "")))
-        compose.onNodeWithText("Now playing").assertIsDisplayed()
+        compose.onNodeWithText("PLAYING FROM", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun anAlbumSaysWhereItPlaysFromAndOpensIt() {
         val album = PlaybackContext(PlaybackContextType.Album, "alb-Glass Harbor", "Glass Harbor")
-        var opened: PlaybackContext? = null
-        show(playing(context = album), NowPlayingActions(onOpenContext = { opened = it }))
-        compose.onNodeWithText("PLAYING FROM ALBUM").assertIsDisplayed()
+        show(playing(context = album))
+        compose.onNodeWithText("PLAYING FROM ALBUM").assertDoesNotExist()
         compose.onNodeWithText("Now playing").assertDoesNotExist()
-        compose.onNodeWithText("Glass Harbor").performClick()
-        assertEquals(album, opened)
     }
 
     @Test

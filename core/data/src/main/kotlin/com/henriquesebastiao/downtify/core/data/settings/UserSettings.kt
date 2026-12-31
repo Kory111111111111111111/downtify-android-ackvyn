@@ -74,6 +74,10 @@ data class UserSettings(
     val playerArtworkStyle: PlayerArtworkStyle = PlayerArtworkStyle.Cover,
     /** Whether vinyl records subtly accumulate wear marks with repeated listens. */
     val vinylWearEnabled: Boolean = true,
+    /** Whether Now Playing shows verbose streaming source and read-ahead buffer lines under controls. */
+    val showPlaybackDetails: Boolean = false,
+    /** Whether the floating play/pause and seek-bar pill shows over the bottom of the Lyrics screen. */
+    val showLyricsControls: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_OFFLINE_LIMIT = 8_000_000_000L

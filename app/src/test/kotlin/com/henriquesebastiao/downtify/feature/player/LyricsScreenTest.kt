@@ -140,12 +140,16 @@ class LyricsScreenTest {
         var toggles = 0
         compose.setContent {
             DowntifyTheme {
-                LyricsScreen(
-                    lyrics = LyricsState.Loading,
-                    state = state,
-                    controls = NowPlayingActions(onTogglePlay = { toggles++ }),
-                    onBack = { back++ },
-                )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.henriquesebastiao.downtify.ui.common.LocalShowLyricsControls provides true,
+                ) {
+                    LyricsScreen(
+                        lyrics = LyricsState.Loading,
+                        state = state,
+                        controls = NowPlayingActions(onTogglePlay = { toggles++ }),
+                        onBack = { back++ },
+                    )
+                }
             }
         }
         compose.onNodeWithContentDescription("Back").performClick()

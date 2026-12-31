@@ -54,6 +54,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             swipeLeftAction = enumOr(prefs[SWIPE_LEFT_ACTION], defaults.swipeLeftAction),
             playerArtworkStyle = enumOr(prefs[PLAYER_ARTWORK_STYLE], defaults.playerArtworkStyle),
             vinylWearEnabled = prefs[VINYL_WEAR_ENABLED] ?: defaults.vinylWearEnabled,
+            showPlaybackDetails = prefs[SHOW_PLAYBACK_DETAILS] ?: defaults.showPlaybackDetails,
+            showLyricsControls = prefs[SHOW_LYRICS_CONTROLS] ?: defaults.showLyricsControls,
         )
     }
 
@@ -167,6 +169,14 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[VINYL_WEAR_ENABLED] = enabled }
     }
 
+    suspend fun setShowPlaybackDetails(enabled: Boolean) {
+        store.edit { it[SHOW_PLAYBACK_DETAILS] = enabled }
+    }
+
+    suspend fun setShowLyricsControls(enabled: Boolean) {
+        store.edit { it[SHOW_LYRICS_CONTROLS] = enabled }
+    }
+
     suspend fun setLibraryTabOrder(order: List<String>) {
         val normalized = normalizeTabOrder(order.joinToString(","))
         store.edit { it[LIBRARY_TAB_ORDER] = normalized.joinToString(",") }
@@ -219,5 +229,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val SWIPE_LEFT_ACTION = stringPreferencesKey("swipe_left_action")
         val PLAYER_ARTWORK_STYLE = stringPreferencesKey("player_artwork_style")
         val VINYL_WEAR_ENABLED = booleanPreferencesKey("vinyl_wear_enabled")
+        val SHOW_PLAYBACK_DETAILS = booleanPreferencesKey("show_playback_details")
+        val SHOW_LYRICS_CONTROLS = booleanPreferencesKey("show_lyrics_controls")
     }
 }

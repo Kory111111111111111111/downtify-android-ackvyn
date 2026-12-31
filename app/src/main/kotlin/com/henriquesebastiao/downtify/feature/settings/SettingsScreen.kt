@@ -62,7 +62,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -168,6 +170,8 @@ fun SettingsRoute(
             onSwipeLeftAction = viewModel::setSwipeLeftAction,
             onPlayerArtworkStyle = viewModel::setPlayerArtworkStyle,
             onVinylWearEnabled = viewModel::setVinylWearEnabled,
+            onShowPlaybackDetails = viewModel::setShowPlaybackDetails,
+            onShowLyricsControls = viewModel::setShowLyricsControls,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
@@ -240,6 +244,8 @@ data class SettingsActions(
     val onSwipeLeftAction: (TrackSwipeAction) -> Unit = {},
     val onPlayerArtworkStyle: (PlayerArtworkStyle) -> Unit = {},
     val onVinylWearEnabled: (Boolean) -> Unit = {},
+    val onShowPlaybackDetails: (Boolean) -> Unit = {},
+    val onShowLyricsControls: (Boolean) -> Unit = {},
 )
 
 private enum class SettingsDialog {
@@ -869,6 +875,22 @@ private fun appearanceRows(
     )
     add(
         GroupedRow(
+            title = stringResource(R.string.settings_show_playback_details),
+            summary = stringResource(R.string.settings_show_playback_details_summary),
+            icon = DowntifyIcons.Info,
+            action = RowAction.Toggle(state.settings.showPlaybackDetails, actions.onShowPlaybackDetails),
+        ),
+    )
+    add(
+        GroupedRow(
+            title = stringResource(R.string.settings_show_lyrics_controls),
+            summary = stringResource(R.string.settings_show_lyrics_controls_summary),
+            icon = DowntifyIcons.Lyrics,
+            action = RowAction.Toggle(state.settings.showLyricsControls, actions.onShowLyricsControls),
+        ),
+    )
+    add(
+        GroupedRow(
             title = stringResource(R.string.settings_floating_nav_bar),
             summary = stringResource(R.string.settings_floating_nav_bar_body),
             icon = DowntifyIcons.FloatingBar,
@@ -1132,6 +1154,8 @@ private fun UpdateAvailableDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.92f),
         title = { Text(stringResource(R.string.settings_update_dialog_title, release.version)) },
         text = {
             Column(
@@ -1180,6 +1204,8 @@ private fun VersionHistoryDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.92f),
         title = { Text(stringResource(R.string.settings_version_history)) },
         text = {
             when (history) {
@@ -1291,6 +1317,9 @@ private fun renderMarkdownNotes(
         val trimmed = rawLine.trimStart()
         val indentLevel = (rawLine.length - trimmed.length) / 2
         when {
+            trimmed == "---" || trimmed == "***" -> {
+                append("──────────")
+            }
             trimmed.startsWith("### ") -> {
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = headingColor)) {
                     appendInlineMarkdown(trimmed.removePrefix("### ").trim(), codeBackground)
@@ -1325,9 +1354,21 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, codeBackg
                 val end = text.indexOf("**", i + 2)
                 if (end > i + 2) {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        append(text.substring(i + 2, end))
+                        appendInlineMarkdown(text.substring(i + 2, end), codeBackground)
                     }
                     i = end + 2
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+            text[i] == '*' && (i + 1 >= text.length || text[i + 1] != ' ') -> {
+                val end = text.indexOf('*', i + 1)
+                if (end > i + 1) {
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                        appendInlineMarkdown(text.substring(i + 1, end), codeBackground)
+                    }
+                    i = end + 1
                 } else {
                     append(text[i])
                     i++

@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.henriquesebastiao.downtify.ui.common.LocalShowPlaybackDetails
 import com.henriquesebastiao.downtify.ui.common.LocalVinylWearEnabled
 import kotlin.math.cos
 import kotlin.math.sin
@@ -274,40 +275,7 @@ private fun Header(
             containerColor = playerTint(),
             contentColor = playerContent(),
         )
-        val from = context?.type?.let(::playingFromLabel)
-        Column(
-            Modifier
-                .weight(1f)
-                .then(
-                    when {
-                        episode != null -> Modifier.heightIn(min = 48.dp).clickable { actions.onGoToShow(episode.showId) }
-                        context != null && from != null -> Modifier.heightIn(min = 48.dp).clickable { actions.onOpenContext(context) }
-                        else -> Modifier
-                    },
-                ),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            val (overline, title) = when {
-                episode != null -> stringResource(R.string.player_playing_from_podcast) to episode.showName
-                context != null && from != null -> stringResource(from) to context.title
-                else -> null to stringResource(R.string.player_now_playing)
-            }
-            if (overline != null) {
-                Text(
-                    overline.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.alpha(MUTED_ALPHA),
-                )
-            }
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (castBackend == ActiveCastBackend.Gms) {
                 CompositionLocalProvider(LocalContentColor provides playerContent()) {
@@ -560,30 +528,34 @@ private fun StreamDownloadButton(job: ServerJob?, title: String, onDownload: () 
     }
 }
 
-/** Where it plays from, the offline buffer and the last error, under everything else. */
+/** Where it plays from, the offline buffer (when enabled in Settings) and the last error, under everything else. */
 @Composable
 private fun SourceLines(state: PlayerState, track: Track?, serverName: String) {
+    val showDetails = LocalShowPlaybackDetails.current
+    if (!showDetails && state.error == null) return
     Column(
         Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Text(
-            when {
-                track != null -> sourceLine(serverName, state.quality, state.fromPhone)
-                state.stream != null -> stringResource(R.string.player_source_stream, serverName)
-                else -> stringResource(R.string.player_source_unknown, serverName)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.alpha(MUTED_ALPHA),
-        )
-        if (state.readAheadTarget > 0) {
+        if (showDetails) {
             Text(
-                stringResource(R.string.player_buffer_ready, state.readAheadReady, state.readAheadTarget),
+                when {
+                    track != null -> sourceLine(serverName, state.quality, state.fromPhone)
+                    state.stream != null -> stringResource(R.string.player_source_stream, serverName)
+                    else -> stringResource(R.string.player_source_unknown, serverName)
+                },
                 style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.alpha(MUTED_ALPHA),
             )
+            if (state.readAheadTarget > 0) {
+                Text(
+                    stringResource(R.string.player_buffer_ready, state.readAheadReady, state.readAheadTarget),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.alpha(MUTED_ALPHA),
+                )
+            }
         }
         state.error?.let { error ->
             Text(
