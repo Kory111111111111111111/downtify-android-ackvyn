@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -20,10 +21,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
+import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.AppFont
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.ui.DowntifyApp
+import com.henriquesebastiao.downtify.ui.common.LocalTrackSwipeActions
+import com.henriquesebastiao.downtify.ui.common.TrackSwipePrefs
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -99,9 +103,15 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = settings?.dynamicColor == true,
                 amoled = settings?.amoled == true,
                 font = settings?.font ?: AppFont.Default,
-                floatingNavBar = settings?.floatingNavBar ?: true,
+                floatingNavBar = settings?.floatingNavBar ?: false,
             ) {
-                DowntifyApp(viewModel = viewModel)
+                val swipePrefs = TrackSwipePrefs(
+                    right = settings?.swipeRightAction ?: TrackSwipeAction.AddToQueue,
+                    left = settings?.swipeLeftAction ?: TrackSwipeAction.ToggleLike,
+                )
+                CompositionLocalProvider(LocalTrackSwipeActions provides swipePrefs) {
+                    DowntifyApp(viewModel = viewModel)
+                }
             }
         }
     }

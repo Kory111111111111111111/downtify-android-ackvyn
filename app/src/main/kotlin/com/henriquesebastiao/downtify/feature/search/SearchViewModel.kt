@@ -6,7 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.ServerResult
 import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
-import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
+import com.henriquesebastiao.downtify.core.network.ApiFactory
+import com.henriquesebastiao.downtify.core.network.dto.MonitorCreateRequest
+import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import retrofit2.HttpException
+import kotlinx.coroutines.CancellationException
 import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.model.Album
 import com.henriquesebastiao.downtify.core.model.Artist
@@ -95,6 +99,9 @@ data class SearchUiState(
 /** One-off messages for the snackbar. */
 sealed interface SearchMessage {
     data class Queued(val title: String, val count: Int) : SearchMessage
+    data object MonitorAdded : SearchMessage
+    data object MonitorWebSessionRequired : SearchMessage
+    data object MonitorFailed : SearchMessage
     data object NoStream : SearchMessage
     data object RequestFailed : SearchMessage
     data object Unreachable : SearchMessage
@@ -109,11 +116,13 @@ sealed interface SearchMessage {
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
-    private val library: LibraryRepository,
+    private val library: com.henriquesebastiao.downtify.core.data.library.LibraryRepository,
     private val player: PlayerController,
     private val catalog: CatalogRepository,
     queue: ServerQueueRepository,
     private val remotePlayback: RemotePlayback,
+    private val sessions: SessionStore,
+    private val apis: ApiFactory,
 ) : ViewModel() {
     private val query = savedState.getStateFlow(KEY_QUERY, "")
     private val filter = savedState.getStateFlow(KEY_FILTER, SearchFilter.All.name)
@@ -228,6 +237,30 @@ class SearchViewModel @Inject constructor(
     /** Everything a pasted link points at; a playlist stays a playlist on the server. */
     fun downloadLink(link: ResolvedLink) = request(link.name, link.tracks.size) {
         catalog.download(link.tracks, playlistUrl = link.url.takeIf(CatalogLinks::isPlaylist))
+    }
+
+    fun monitorLink(link: ResolvedLink) {
+        val url = link.url.trim()
+        val session = sessions.current ?: return
+        if (url.isBlank()) return
+        viewModelScope.launch {
+            try {
+                apis.create(session.baseUrl).createMonitorWatch(MonitorCreateRequest(url = url, intervalMinutes = 60))
+                messageChannel.send(SearchMessage.MonitorAdded)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                messageChannel.send(
+                    if (e.code() == 401 || e.code() == 403) {
+                        SearchMessage.MonitorWebSessionRequired
+                    } else {
+                        SearchMessage.MonitorFailed
+                    },
+                )
+            } catch (_: Exception) {
+                messageChannel.send(SearchMessage.MonitorFailed)
+            }
+        }
     }
 
     fun toggleLike(track: Track) {

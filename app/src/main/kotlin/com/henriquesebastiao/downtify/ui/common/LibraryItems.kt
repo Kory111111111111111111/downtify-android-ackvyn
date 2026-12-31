@@ -4,13 +4,17 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,12 +29,15 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -85,19 +92,53 @@ fun CoverCard(
     placeholderIcon: Int = DowntifyIcons.Album,
     titleColor: Color = Color.Unspecified,
     centered: Boolean = false,
+    pinned: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val haptics = LocalHapticFeedback.current
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            onClickLabel = title,
+            role = Role.Button,
+            onClick = onClick,
+            onLongClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onLongClick()
+            },
+        )
+    } else {
+        Modifier.clickable(onClickLabel = title, role = Role.Button, onClick = onClick)
+    }
     Column(
-        modifier = modifier.clickable(onClickLabel = title, role = Role.Button, onClick = onClick),
+        modifier = modifier.then(clickModifier),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Artwork(
-            url = coverUrl,
-            contentDescription = null,
-            shape = shape,
-            placeholderIcon = placeholderIcon,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-        )
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            Artwork(
+                url = coverUrl,
+                contentDescription = null,
+                shape = shape,
+                placeholderIcon = placeholderIcon,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (pinned) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.xs).size(26.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painterResource(DowntifyIcons.FavoriteFilled),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+        }
         Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
             Text(
                 title,
@@ -166,7 +207,7 @@ fun TrackItem(
         ).value,
         content = color(if (isCurrent) scheme.primaryContainer else scheme.onSurface, "moreContent").value,
     )
-    val rowShape = morphShape(shape, DowntifyShape.PlayingRow, playing)
+    val rowShape = shape
     val item: @Composable (Modifier) -> Unit = { itemModifier ->
         MediaListItem(
             title = track.displayTitle,
@@ -212,16 +253,108 @@ fun TrackItem(
                 null
             },
             trailing = {
-                if (isCurrent) PlayingBars(animate = isPlaying, color = content)
+                if (isCurrent) {
+                    PlayingBars(
+                        animate = isPlaying,
+                        color = content,
+                        modifier = Modifier.padding(end = Spacing.md),
+                    )
+                }
                 TrackMenu(track, isLiked, actions, more)
             },
         )
     }
-    val addToQueue = actions.onAddToQueue
-    if (addToQueue != null) {
-        SwipeToQueue(onAddToQueue = { addToQueue(track) }, shape = rowShape, modifier = modifier) { item(Modifier) }
+    val swipePrefs = LocalTrackSwipeActions.current
+    val startToEnd = resolveSwipeSpec(swipePrefs.right, track, isLiked, actions)
+    val endToStart = resolveSwipeSpec(swipePrefs.left, track, isLiked, actions)
+    if (startToEnd != null || endToStart != null) {
+        SwipeableTrackRow(
+            startToEnd = startToEnd,
+            endToStart = endToStart,
+            shape = rowShape,
+            modifier = modifier,
+        ) { item(Modifier) }
     } else {
         item(modifier)
+    }
+}
+
+/** User-configured left/right swipe actions for track rows. */
+data class TrackSwipePrefs(
+    val right: TrackSwipeAction = TrackSwipeAction.AddToQueue,
+    val left: TrackSwipeAction = TrackSwipeAction.ToggleLike,
+)
+
+/** Provided from app settings so every track list honors swipe preferences automatically. */
+val LocalTrackSwipeActions = staticCompositionLocalOf { TrackSwipePrefs() }
+
+@Composable
+private fun resolveSwipeSpec(
+    action: TrackSwipeAction,
+    track: Track,
+    isLiked: Boolean,
+    actions: TrackActions,
+): SwipeSpec? {
+    val scheme = MaterialTheme.colorScheme
+    return when (action) {
+        TrackSwipeAction.None -> null
+        TrackSwipeAction.AddToQueue -> actions.onAddToQueue?.let { add ->
+            SwipeSpec(
+                icon = DowntifyIcons.AddToQueue,
+                label = stringResource(R.string.track_add_to_queue),
+                containerColor = scheme.primary,
+                contentColor = scheme.onPrimary,
+                onSwiped = { add(track) },
+            )
+        }
+        TrackSwipeAction.ToggleLike -> actions.onToggleLike?.let { toggle ->
+            SwipeSpec(
+                icon = if (isLiked) DowntifyIcons.Favorite else DowntifyIcons.FavoriteFilled,
+                label = stringResource(if (isLiked) R.string.track_unlike else R.string.track_like),
+                containerColor = if (isLiked) scheme.secondaryContainer else scheme.tertiaryContainer,
+                contentColor = if (isLiked) scheme.onSecondaryContainer else scheme.onTertiaryContainer,
+                onSwiped = { toggle(track) },
+            )
+        }
+        TrackSwipeAction.FindSimilar -> if (track.displayArtist.isNotBlank() && track.displayTitle.isNotBlank()) {
+            actions.onFindSimilar?.let { find ->
+                SwipeSpec(
+                    icon = DowntifyIcons.Explore,
+                    label = stringResource(R.string.similar_find),
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
+                    onSwiped = { find(track.displayArtist, track.displayTitle) },
+                )
+            }
+        } else {
+            null
+        }
+        TrackSwipeAction.GoToArtist -> if (track.artistId.isNotEmpty()) {
+            actions.onGoToArtist?.let { go ->
+                SwipeSpec(
+                    icon = DowntifyIcons.Artist,
+                    label = stringResource(R.string.track_go_to_artist),
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                    onSwiped = { go(track) },
+                )
+            }
+        } else {
+            null
+        }
+        TrackSwipeAction.GoToAlbum -> if (track.albumId.isNotEmpty()) {
+            actions.onGoToAlbum?.let { go ->
+                SwipeSpec(
+                    icon = DowntifyIcons.Album,
+                    label = stringResource(R.string.track_go_to_album),
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                    onSwiped = { go(track) },
+                )
+            }
+        } else {
+            null
+        }
     }
 }
 

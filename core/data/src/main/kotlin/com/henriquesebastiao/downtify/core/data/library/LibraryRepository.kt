@@ -17,8 +17,10 @@ import com.henriquesebastiao.downtify.core.model.LyricsTiming
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.DowntifyApi
+import com.henriquesebastiao.downtify.core.network.dto.CreatePlaylistRequest
 import com.henriquesebastiao.downtify.core.network.dto.LikeRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistFavoriteRequest
+import com.henriquesebastiao.downtify.core.network.dto.PlaylistTracksRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -132,6 +134,30 @@ class LibraryRepository @Inject constructor(
                 db.playlists().setFavorite(name, !favorite)
             }
             false
+        }
+    }
+
+    /** Adds [trackId] to an existing manual playlist, or creates it first when [createIfMissing] is true. */
+    suspend fun addTrackToPlaylist(
+        name: String,
+        trackId: String,
+        createIfMissing: Boolean = false,
+    ): Result<Boolean> {
+        val session = sessions.current ?: return Result.failure(IllegalStateException("Not paired"))
+        val api = apis.create(session.baseUrl)
+        return try {
+            val exists = playlists.value.any { it.name.equals(name, ignoreCase = true) || it.title.equals(name, ignoreCase = true) }
+            if (!exists && createIfMissing) {
+                api.createPlaylist(CreatePlaylistRequest(name))
+            }
+            api.editPlaylistTracks(PlaylistTracksRequest(name = name, add = listOf(trackId)))
+            runCatching { refreshPlaylists(api) }
+            Result.success(true)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not add track to playlist $name", error)
+            Result.failure(error)
         }
     }
 

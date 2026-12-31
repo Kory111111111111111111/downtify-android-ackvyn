@@ -18,6 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -82,6 +83,7 @@ internal fun RemoteSongRow(
     isPlaying: Boolean = false,
     onToggleLike: (Track) -> Unit = {},
     onShowLyrics: (Track) -> Unit = {},
+    onAddToPlaylist: ((Track) -> Unit)? = null,
 ) {
     val active = job?.status == ServerJobStatus.Queued || job?.status == ServerJobStatus.Downloading
     MediaListItem(
@@ -112,6 +114,7 @@ internal fun RemoteSongRow(
                     onDownload = onDownload,
                     onToggleLike = onToggleLike,
                     onShowLyrics = onShowLyrics,
+                    onAddToPlaylist = onAddToPlaylist,
                 )
             }
         },
@@ -146,6 +149,7 @@ private fun RemoteSongMenu(
     onDownload: () -> Unit,
     onToggleLike: (Track) -> Unit,
     onShowLyrics: (Track) -> Unit,
+    onAddToPlaylist: ((Track) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -213,6 +217,16 @@ private fun RemoteSongMenu(
                         onShowLyrics(libraryTrack)
                     },
                 )
+                onAddToPlaylist?.let { add ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.similar_add_to_playlist)) },
+                        leadingIcon = { Icon(painterResource(DowntifyIcons.Playlist), contentDescription = null) },
+                        onClick = {
+                            open = false
+                            add(libraryTrack)
+                        },
+                    )
+                }
             }
         }
     }
@@ -347,6 +361,7 @@ internal fun LinkHeader(
     onDownload: () -> Unit,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
+    onMonitor: (() -> Unit)? = null,
 ) {
     SectionCard(
         hero = true,
@@ -414,6 +429,22 @@ internal fun LinkHeader(
                     pluralStringResource(R.plurals.search_link_download_all, link.tracks.size, link.tracks.size),
                     modifier = Modifier.padding(start = Spacing.sm),
                 )
+            }
+            if (link.kind == LinkKind.Playlist && onMonitor != null && link.url.isNotBlank()) {
+                OutlinedButton(
+                    onClick = onMonitor,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    Icon(
+                        painterResource(DowntifyIcons.Cloud),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        stringResource(R.string.search_link_monitor),
+                        modifier = Modifier.padding(start = Spacing.sm),
+                    )
+                }
             }
         }
     }

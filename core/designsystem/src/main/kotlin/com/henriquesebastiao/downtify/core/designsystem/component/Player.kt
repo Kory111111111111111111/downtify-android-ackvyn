@@ -108,7 +108,7 @@ fun MiniPlayerCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.heightIn(min = MINI_PLAYER_HEIGHT).padding(start = Spacing.md, end = Spacing.md),
+            Modifier.heightIn(min = MINI_PLAYER_HEIGHT).padding(start = Spacing.sm, end = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
@@ -141,15 +141,19 @@ fun MiniPlayerCard(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = actions)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                content = actions,
+            )
         }
     }
 }
 
 /**
- * A 48 dp button of the [MiniPlayerCard]. Previous and next sit in a darker circle (onPrimary on
- * the primaryContainer card); [main] (play/pause) is filled with primary, and while [playing] it
- * is a squircle instead of a circle, as on Now Playing.
+ * A button of the [MiniPlayerCard] in an oOo silhouette: previous and next are 48 dp darker
+ * circles (meeting M3E minimum touch targets); [main] (play/pause) is a larger 56 dp button filled
+ * with primary, morphing into a squircle while [playing], as on Now Playing.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -163,6 +167,8 @@ fun MiniPlayerButton(
     buffering: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val buttonSize = if (main) MINI_PLAY_SIZE else MINI_SKIP_SIZE
+    val iconSize = if (main) MINI_PLAY_ICON else MINI_SKIP_ICON
     val corner by animateFloatAsState(
         if (main && (playing || buffering)) PLAYING_PERCENT else PILL_PERCENT,
         MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -172,13 +178,13 @@ fun MiniPlayerButton(
         onClick = onClick,
         shapes = IconButtonShapes(
             shape = RoundedCornerShape(percent = corner.coerceIn(0f, PILL_PERCENT).roundToInt()),
-            pressedShape = RoundedCornerShape(16.dp),
+            pressedShape = RoundedCornerShape(if (main) 18.dp else 14.dp),
         ),
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = if (main) scheme.primary else scheme.onPrimary,
             contentColor = if (main) scheme.onPrimary else scheme.onPrimaryContainer,
         ),
-        modifier = modifier.size(48.dp),
+        modifier = modifier.size(buttonSize),
     ) {
         if (buffering) {
             val progressColor = if (main) scheme.onPrimary else scheme.onPrimaryContainer
@@ -186,11 +192,15 @@ fun MiniPlayerButton(
                 color = progressColor,
                 strokeWidth = 2.5.dp,
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(if (main) 24.dp else 20.dp)
                     .semantics { this.contentDescription = contentDescription },
             )
         } else {
-            Icon(painterResource(icon), contentDescription = contentDescription)
+            Icon(
+                painterResource(icon),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
 }
@@ -200,10 +210,12 @@ fun MiniPlayerButton(
 data class PlaybackLabels(val play: String, val pause: String, val previous: String, val next: String)
 
 /**
- * Now Playing's transport (Material 3 Expressive button group): wide previous/next pills around
- * play/pause, which is a circle while paused and a 28 dp squircle while playing. The pressed
- * button widens and its neighbours make room. [compact] is 56 dp tall instead of 76. An episode
- * swaps previous/next for its skips with [previousIcon] and [nextIcon] (and their [labels]).
+ * Now Playing's transport (Material 3 Expressive button group): an oOo silhouette with a taller,
+ * wider play/pause hero button flanked by slightly shorter, vertically centered previous/next
+ * pills. The play/pause button is a circle while paused and a 28 dp squircle while playing. The
+ * pressed button widens and its neighbours make room. All buttons exceed the M3E 48×48 dp minimum
+ * touch target. [compact] uses 64 dp / 52 dp instead of 88 dp / 64 dp. An episode swaps
+ * previous/next for its skips with [previousIcon] and [nextIcon] (and their [labels]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -219,7 +231,8 @@ fun PlaybackControls(
     nextIcon: Int = DowntifyIcons.Next,
     buffering: Boolean = false,
 ) {
-    val height = if (compact) 56.dp else 76.dp
+    val playHeight = if (compact) 64.dp else 88.dp
+    val skipHeight = if (compact) 52.dp else 64.dp
     val scheme = MaterialTheme.colorScheme
     val skipColors = ButtonDefaults.filledTonalButtonColors(
         containerColor = scheme.onPrimaryContainer.copy(alpha = SKIP_ALPHA),
@@ -227,15 +240,16 @@ fun PlaybackControls(
     )
     val playColors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary)
     val playCorner by animateDpAsState(
-        if (playing || buffering) PLAYING_CORNER else height / 2,
+        if (playing || buffering) PLAYING_CORNER else playHeight / 2,
         MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "playCorner",
     )
-    val skipShapes = ButtonShapes(shape = RoundedCornerShape(height / 2), pressedShape = RoundedCornerShape(28.dp))
-    val playShapes = ButtonShapes(shape = RoundedCornerShape(playCorner), pressedShape = RoundedCornerShape(20.dp))
+    val skipShapes = ButtonShapes(shape = RoundedCornerShape(skipHeight / 2), pressedShape = RoundedCornerShape(22.dp))
+    val playShapes = ButtonShapes(shape = RoundedCornerShape(playCorner), pressedShape = RoundedCornerShape(22.dp))
     ButtonGroup(
         overflowIndicator = {},
         modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         customItem(
@@ -248,7 +262,7 @@ fun PlaybackControls(
                     skipShapes,
                     skipColors,
                     interaction,
-                    Modifier.weight(1f).animateWidth(interaction).height(height),
+                    Modifier.weight(1f).animateWidth(interaction).height(skipHeight),
                     SKIP_ICON,
                 )
             },
@@ -264,7 +278,7 @@ fun PlaybackControls(
                     playShapes,
                     playColors,
                     interaction,
-                    Modifier.weight(PLAY_WEIGHT).animateWidth(interaction).height(height),
+                    Modifier.weight(PLAY_WEIGHT).animateWidth(interaction).height(playHeight),
                     PLAY_ICON,
                     filled = true,
                     buffering = buffering,
@@ -282,7 +296,7 @@ fun PlaybackControls(
                     skipShapes,
                     skipColors,
                     interaction,
-                    Modifier.weight(1f).animateWidth(interaction).height(height),
+                    Modifier.weight(1f).animateWidth(interaction).height(skipHeight),
                     SKIP_ICON,
                 )
             },
@@ -550,11 +564,15 @@ private fun seekTimeStyle() = MaterialTheme.typography.bodyMedium.copy(
     fontFeatureSettings = "tnum",
 )
 
-private val MINI_PLAYER_HEIGHT = 72.dp
+private val MINI_PLAYER_HEIGHT = 78.dp
+private val MINI_PLAY_SIZE = 56.dp
+private val MINI_SKIP_SIZE = 48.dp
+private val MINI_PLAY_ICON = 28.dp
+private val MINI_SKIP_ICON = 22.dp
 private val PLAYING_CORNER = 28.dp
 private val SKIP_ICON = 28.dp
-private val PLAY_ICON = 36.dp
-private const val PLAY_WEIGHT = 1.15f
+private val PLAY_ICON = 40.dp
+private const val PLAY_WEIGHT = 1.45f
 private val SEEK_STROKE = 6.dp
 private val SEEK_THUMB = 24.dp
 private val SEEK_WAVELENGTH = 36.dp

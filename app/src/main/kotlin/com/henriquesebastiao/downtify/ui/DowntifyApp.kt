@@ -82,6 +82,7 @@ import com.henriquesebastiao.downtify.feature.collection.CollectionRoute
 import com.henriquesebastiao.downtify.feature.connect.ConnectRoute
 import com.henriquesebastiao.downtify.feature.discover.DiscoverRoute
 import com.henriquesebastiao.downtify.feature.downloads.DownloadsRoute
+import com.henriquesebastiao.downtify.feature.monitor.MonitorRoute
 import com.henriquesebastiao.downtify.feature.home.HomeRoute
 import com.henriquesebastiao.downtify.feature.library.LibraryNavigation
 import com.henriquesebastiao.downtify.feature.library.LibraryRoute
@@ -116,6 +117,7 @@ import com.henriquesebastiao.downtify.ui.navigation.AppDrawer
 import com.henriquesebastiao.downtify.ui.navigation.ArtistRoute as ArtistDestination
 import com.henriquesebastiao.downtify.ui.navigation.DiscoverRoute as DiscoverDestination
 import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsDestination
+import com.henriquesebastiao.downtify.ui.navigation.MonitorRoute as MonitorDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FloatingNavBar
@@ -426,6 +428,7 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
                 },
             )
         }
+        composable<MonitorDestination> { MonitorRoute(onBack = navController::popBackStack) }
         composable<TrashDestination> { TrashScreenRoute(onBack = navController::popBackStack) }
         composable<SettingsDestination> {
             SettingsRoute(

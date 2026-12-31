@@ -105,6 +105,13 @@ fun SearchRoute(
                         resources.getString(R.string.search_queued_one, message.title)
                     }
 
+                    SearchMessage.MonitorAdded -> resources.getString(R.string.monitor_added)
+
+                    SearchMessage.MonitorWebSessionRequired ->
+                        resources.getString(R.string.monitor_web_session_required)
+
+                    SearchMessage.MonitorFailed -> resources.getString(R.string.monitor_action_failed)
+
                     SearchMessage.NoStream -> resources.getString(R.string.search_no_stream)
 
                     SearchMessage.RequestFailed -> resources.getString(R.string.search_request_failed)
@@ -128,6 +135,7 @@ fun SearchRoute(
             onDownload = viewModel::download,
             onDownloadAlbum = viewModel::downloadAlbum,
             onDownloadLink = viewModel::downloadLink,
+            onMonitorLink = viewModel::monitorLink,
             onPlayLink = viewModel::playLink,
             onToggleLike = viewModel::toggleLike,
             onShowLyrics = viewModel::showLyrics,
@@ -148,6 +156,7 @@ data class RemoteActions(
     val onDownload: (RemoteSong) -> Unit = {},
     val onDownloadAlbum: (RemoteAlbum) -> Unit = {},
     val onDownloadLink: (ResolvedLink) -> Unit = {},
+    val onMonitorLink: (ResolvedLink) -> Unit = {},
     val onPlayLink: (ResolvedLink) -> Unit = {},
     val onToggleLike: (Track) -> Unit = {},
     val onShowLyrics: (Track) -> Unit = {},
@@ -392,6 +401,7 @@ private fun LazyListScope.linkResults(
             requested = link.tracks.isNotEmpty() && link.tracks.all { it.id in state.jobs },
             onDownload = { remote.onDownloadLink(link) },
             onPlay = { remote.onPlayLink(link) },
+            onMonitor = { remote.onMonitorLink(link) },
         )
     }
     remoteSongs(link.tracks, state, navigation, remote)

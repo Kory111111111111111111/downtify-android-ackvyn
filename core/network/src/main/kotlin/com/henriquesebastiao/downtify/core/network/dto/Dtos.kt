@@ -237,6 +237,26 @@ data class PlaylistFavoriteRequest(val name: String, val favorite: Boolean)
 data class PlaylistFavoriteResponse(val name: String = "", val favorite: Boolean = false)
 
 @Serializable
+data class CreatePlaylistRequest(val name: String)
+
+@Serializable
+data class PlaylistTracksRequest(
+    val name: String,
+    val add: List<String> = emptyList(),
+    val remove: List<String> = emptyList(),
+    @SerialName("allow_duplicates") val allowDuplicates: Boolean = false,
+)
+
+@Serializable
+data class PlaylistWriteResponse(
+    val name: String = "",
+    val manual: Boolean = true,
+    val count: Int = 0,
+    @SerialName("track_ids") val trackIds: List<String> = emptyList(),
+    val added: Int = 0,
+)
+
+@Serializable
 data class LikesDto(@SerialName("track_ids") val trackIds: List<String> = emptyList())
 
 @Serializable

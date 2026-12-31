@@ -84,8 +84,9 @@ class CollectionViewModel @Inject constructor(
     val favoriteBusy = mutableFavoriteBusy.asStateFlow()
     private val mutableFavoriteError = MutableStateFlow(false)
     val favoriteError = mutableFavoriteError.asStateFlow()
+    private val mutableFavoriteOverride = MutableStateFlow<Boolean?>(null)
 
-    val uiState: StateFlow<CollectionUiState> = combine(
+    private val baseUiState = combine(
         library.library,
         library.playlists,
         library.likedIds,
@@ -146,6 +147,18 @@ class CollectionViewModel @Inject constructor(
                         ?: emptySet(),
             ),
         )
+    }
+
+    val uiState: StateFlow<CollectionUiState> = combine(
+        baseUiState,
+        mutableFavoriteOverride,
+    ) { state, override ->
+        val playlist = state.playlist
+        if (playlist != null && override != null) {
+            state.copy(playlist = playlist.copy(favorite = override))
+        } else {
+            state
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CollectionUiState(kind = kind))
 
     fun play(index: Int, shuffle: Boolean = false) {
@@ -169,12 +182,18 @@ class CollectionViewModel @Inject constructor(
     fun toggleFavorite() {
         val playlist = uiState.value.playlist ?: return
         if (!playlist.favoriteSupported || mutableFavoriteBusy.value) return
+        val target = !(mutableFavoriteOverride.value ?: playlist.favorite)
+        mutableFavoriteOverride.value = target
         mutableFavoriteBusy.value = true
         mutableFavoriteError.value = false
         viewModelScope.launch {
             try {
-                mutableFavoriteError.value = !library.setPlaylistFavorite(playlist.name, !playlist.favorite)
+                val ok = library.setPlaylistFavorite(playlist.name, target)
+                if (!ok) {
+                    mutableFavoriteError.value = true
+                }
             } finally {
+                mutableFavoriteOverride.value = null
                 mutableFavoriteBusy.value = false
             }
         }

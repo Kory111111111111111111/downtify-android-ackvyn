@@ -173,7 +173,7 @@ fun CollectionScreen(
                     },
                     actions = {
                         state.playlist?.takeIf { it.favoriteSupported }?.let { playlist ->
-                            FavoriteButton(playlist.favorite, enabled = !state.favoriteBusy, onClick = onToggleFavorite)
+                            FavoriteButton(playlist.favorite, onClick = onToggleFavorite)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.primaryContainer),
@@ -257,14 +257,13 @@ fun CollectionScreen(
 
 /** A playlist's favorite (the server's pin on the home screen), on the cover's colors. */
 @Composable
-private fun FavoriteButton(favorite: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     CircleButton(
         if (favorite) DowntifyIcons.FavoriteFilled else DowntifyIcons.Favorite,
         stringResource(if (favorite) R.string.playlist_remove_favorite else R.string.playlist_add_favorite),
         onClick,
         Modifier.padding(end = Spacing.sm),
-        enabled = enabled,
         containerColor = if (favorite) scheme.primary else scheme.onPrimaryContainer.copy(alpha = TINT_ALPHA),
         contentColor = if (favorite) scheme.onPrimary else scheme.onPrimaryContainer,
     )

@@ -12,6 +12,7 @@ import com.henriquesebastiao.downtify.core.data.settings.AppIcon
 import com.henriquesebastiao.downtify.core.data.settings.CastEngine
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
+import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
 import com.henriquesebastiao.downtify.ui.common.AppIconSwitcher
 import com.henriquesebastiao.downtify.core.model.AppFont
@@ -111,6 +112,8 @@ class SettingsViewModel @Inject constructor(
         settings.setAppIcon(value)
         AppIconSwitcher.apply(appContext, value)
     }
+    fun setSwipeRightAction(value: TrackSwipeAction) = launch { settings.setSwipeRightAction(value) }
+    fun setSwipeLeftAction(value: TrackSwipeAction) = launch { settings.setSwipeLeftAction(value) }
     fun setAutoCheckUpdates(enabled: Boolean) = launch {
         settings.setAutoCheckUpdates(enabled)
         if (enabled) UpdateScheduler.schedule(appContext) else UpdateScheduler.cancel(appContext)

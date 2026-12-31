@@ -14,6 +14,7 @@ import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.data.similar.SimilarRepository
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
+import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.model.ServerJob
 import com.henriquesebastiao.downtify.core.model.StreamVideo
@@ -62,11 +63,15 @@ data class SimilarUiState(
     val likedIds: Set<String> = emptySet(),
     /** Anything is playing right now (the playing row's bars bounce only then). */
     val isPlaying: Boolean = false,
+    /** Non-liked playlists available to add a track to. */
+    val playlists: List<Playlist> = emptyList(),
 )
 
 /** One-off messages for the snackbar. */
 sealed interface SimilarMessage {
     data class Queued(val title: String) : SimilarMessage
+    data class AddedToPlaylist(val playlistName: String) : SimilarMessage
+    data object PlaylistEditFailed : SimilarMessage
     data object NoStream : SimilarMessage
     data object RequestFailed : SimilarMessage
     data object Unreachable : SimilarMessage
@@ -82,16 +87,33 @@ class SimilarViewModel @Inject constructor(
     private val player: PlayerController,
     private val remotePlayback: RemotePlayback,
     private val library: LibraryRepository,
+    private val sessionStore: SimilarSessionStore,
 ) : ViewModel() {
     /** The form keeps synchronous state so typing stays instant. */
-    var artist by mutableStateOf(savedState[KEY_ARTIST] ?: "")
+    var artist by mutableStateOf(
+        (savedState[KEY_ARTIST] ?: "").ifBlank { sessionStore.current.artist },
+    )
         private set
-    var track by mutableStateOf(savedState[KEY_TRACK] ?: "")
+    var track by mutableStateOf(
+        (savedState[KEY_TRACK] ?: "").ifBlank { sessionStore.current.track },
+    )
         private set
 
-    private val songs = MutableStateFlow<List<RemoteSong>>(emptyList())
+    private val songs = MutableStateFlow(
+        if ((savedState[KEY_ARTIST] ?: "").isBlank() && (savedState[KEY_TRACK] ?: "").isBlank()) {
+            sessionStore.current.songs
+        } else {
+            emptyList()
+        },
+    )
     private val loading = MutableStateFlow(false)
-    private val searched = MutableStateFlow(false)
+    private val searched = MutableStateFlow(
+        if ((savedState[KEY_ARTIST] ?: "").isBlank() && (savedState[KEY_TRACK] ?: "").isBlank()) {
+            sessionStore.current.searched
+        } else {
+            false
+        },
+    )
     private val error = MutableStateFlow<LoadError?>(null)
     private val messageChannel = Channel<SimilarMessage>(Channel.BUFFERED)
 
@@ -105,7 +127,13 @@ class SimilarViewModel @Inject constructor(
     )
 
     private val loadingMore = MutableStateFlow(false)
-    private val hasMore = MutableStateFlow(true)
+    private val hasMore = MutableStateFlow(
+        if ((savedState[KEY_ARTIST] ?: "").isBlank() && (savedState[KEY_TRACK] ?: "").isBlank()) {
+            sessionStore.current.hasMore
+        } else {
+            true
+        },
+    )
 
     private data class More(val loadingMore: Boolean, val hasMore: Boolean)
 
@@ -118,7 +146,9 @@ class SimilarViewModel @Inject constructor(
 
     val uiState: StateFlow<SimilarUiState> = combine(
         combine(songs, loading, searched, error, ::Basics),
-        combine(library.library, library.likedIds) { snapshot, liked -> snapshot to liked.toSet() },
+        combine(library.library, library.likedIds, library.playlists) { snapshot, liked, playlists ->
+            Triple(snapshot, liked.toSet(), playlists.filterNot { it.liked })
+        },
         combine(loadingMore, hasMore, ::More),
         combine(player.nowPlaying, remotePlayback.resolvingId, queue.jobs) {
                 playing: NowPlayingRef,
@@ -127,7 +157,7 @@ class SimilarViewModel @Inject constructor(
             ->
             Playing(playing.streamVideoId, resolvingId, jobs, playing.isPlaying)
         },
-    ) { basics: Basics, library: Pair<LibrarySnapshot?, Set<String>>, more: More, playing: Playing ->
+    ) { basics: Basics, lib: Triple<LibrarySnapshot?, Set<String>, List<Playlist>>, more: More, playing: Playing ->
         SimilarUiState(
             basics.songs,
             basics.loading,
@@ -138,9 +168,10 @@ class SimilarViewModel @Inject constructor(
             playing.jobs,
             more.loadingMore,
             more.hasMore,
-            library.first,
-            library.second,
+            lib.first,
+            lib.second,
             playing.isPlaying,
+            lib.third,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SimilarUiState())
 
@@ -149,7 +180,10 @@ class SimilarViewModel @Inject constructor(
     private var extending = false
 
     init {
-        if (artist.isNotBlank() || track.isNotBlank()) search()
+        val routeHasQuery = (savedState[KEY_ARTIST] ?: "").isNotBlank() || (savedState[KEY_TRACK] ?: "").isNotBlank()
+        if (routeHasQuery) {
+            search()
+        }
         viewModelScope.launch { followRouteArgs() }
         viewModelScope.launch {
             player.state
@@ -246,6 +280,7 @@ class SimilarViewModel @Inject constructor(
                 is ServerResult.Ok -> {
                     songs.value = result.value
                     searched.value = true
+                    saveSession()
                 }
 
                 else -> error.value = result.loadError()
@@ -284,7 +319,13 @@ class SimilarViewModel @Inject constructor(
                 is ServerResult.Ok -> result.value.filter { song -> songs.value.none { sameSong(it, song) } }
                 else -> emptyList()
             }
-            if (fresh.isNotEmpty()) songs.value = songs.value + fresh else hasMore.value = false
+            if (fresh.isNotEmpty()) {
+                songs.value = songs.value + fresh
+                saveSession()
+            } else {
+                hasMore.value = false
+                saveSession()
+            }
             return fresh
         } finally {
             loadingMore.value = false
@@ -324,6 +365,38 @@ class SimilarViewModel @Inject constructor(
         }
     }
 
+    fun clear() {
+        searching?.cancel()
+        artist = ""
+        track = ""
+        songs.value = emptyList()
+        searched.value = false
+        error.value = null
+        hasMore.value = true
+        loadingMore.value = false
+        loading.value = false
+        sessionStore.clear()
+    }
+
+    fun addToFoundMusic(track: Track) {
+        addToPlaylist(FOUND_MUSIC_PLAYLIST, track, createIfMissing = true)
+    }
+
+    fun addToPlaylist(playlistName: String, track: Track, createIfMissing: Boolean = false) {
+        viewModelScope.launch {
+            val result = library.addTrackToPlaylist(playlistName, track.id, createIfMissing)
+            if (result.isSuccess) {
+                messageChannel.send(SimilarMessage.AddedToPlaylist(playlistName))
+            } else {
+                messageChannel.send(SimilarMessage.PlaylistEditFailed)
+            }
+        }
+    }
+
+    private fun saveSession() {
+        sessionStore.save(artist, track, songs.value, searched.value, hasMore.value)
+    }
+
     fun toggleLike(track: Track) {
         viewModelScope.launch { library.setLiked(track.id, track.id !in uiState.value.likedIds) }
     }
@@ -344,6 +417,7 @@ class SimilarViewModel @Inject constructor(
     private companion object {
         const val KEY_ARTIST = "artist"
         const val KEY_TRACK = "track"
+        const val FOUND_MUSIC_PLAYLIST = "Found Music"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

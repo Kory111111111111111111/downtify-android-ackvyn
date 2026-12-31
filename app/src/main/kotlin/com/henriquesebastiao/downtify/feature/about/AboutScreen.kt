@@ -51,8 +51,9 @@ import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.RowAction
 
-private const val ISSUES_URL = "https://github.com/henriquesebastiao/downtify-android/issues"
+private const val ISSUES_URL = "https://github.com/Kory111111111111111111/downtify-android-ackvyn/issues"
 private const val SOURCE_URL = "https://github.com/henriquesebastiao/downtify-android"
+private const val ACKVYN_SOURCE_URL = "https://github.com/Kory111111111111111111/downtify-android-ackvyn"
 private const val BUY_ME_A_COFFEE_URL = "https://www.buymeacoffee.com/henriquesebastiao"
 private const val GITHUB_SPONSORS_URL = "https://github.com/sponsors/henriquesebastiao"
 
@@ -68,6 +69,7 @@ fun AboutRoute(onBack: () -> Unit, onOpenLicense: () -> Unit, modifier: Modifier
             onReportBug = { openLink(context, ISSUES_URL) },
             onCopyVersion = { copyToClipboard(context, versionLabel, copiedMessage) },
             onOpenSource = { openLink(context, SOURCE_URL) },
+            onOpenAckvynSource = { openLink(context, ACKVYN_SOURCE_URL) },
             onOpenLicense = onOpenLicense,
             onOpenBuyMeACoffee = { openLink(context, BUY_ME_A_COFFEE_URL) },
             onOpenGithubSponsors = { openLink(context, GITHUB_SPONSORS_URL) },
@@ -81,6 +83,7 @@ data class AboutActions(
     val onReportBug: () -> Unit = {},
     val onCopyVersion: () -> Unit = {},
     val onOpenSource: () -> Unit = {},
+    val onOpenAckvynSource: () -> Unit = {},
     val onOpenLicense: () -> Unit = {},
     val onOpenBuyMeACoffee: () -> Unit = {},
     val onOpenGithubSponsors: () -> Unit = {},
@@ -128,10 +131,16 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
                         action = RowAction.Click(actions.onCopyVersion, DowntifyIcons.Copy),
                     ),
                     GroupedRow(
-                        title = stringResource(R.string.about_source),
+                        title = stringResource(R.string.about_source_upstream),
                         summary = stringResource(R.string.about_source_body),
                         icon = DowntifyIcons.Code,
                         action = RowAction.Click(actions.onOpenSource, DowntifyIcons.OpenInNew),
+                    ),
+                    GroupedRow(
+                        title = stringResource(R.string.about_source_ackvyn),
+                        summary = stringResource(R.string.about_source_ackvyn_body),
+                        icon = DowntifyIcons.Code,
+                        action = RowAction.Click(actions.onOpenAckvynSource, DowntifyIcons.OpenInNew),
                     ),
                 ),
             )

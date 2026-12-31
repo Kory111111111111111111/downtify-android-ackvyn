@@ -256,12 +256,11 @@ private fun Modifier.flying(base: Size, rect: () -> Rect, radius: () -> Float, a
 
 private fun mix(start: Float, stop: Float, fraction: Float) = start + (stop - start) * fraction
 
-// The mini player's content is gone by this fraction; Now Playing's appears after it, so the two
-// players' titles and buttons never show over each other.
-private const val MINI_FADE_END = 0.2f
-private const val FULL_FADE_START = 0.2f
-private const val FULL_FADE_END = 0.6f
+// Smooth cross-fade: mini content lifts away as Now Playing fades in without an empty-box gap.
+private const val MINI_FADE_END = 0.28f
+private const val FULL_FADE_START = 0.14f
+private const val FULL_FADE_END = 0.45f
 private const val SCRIM_ALPHA = 0.32f
 
-// How much the cover leads the surface: 1 keeps pace, 2 is most of the way at half.
-private const val COVER_LEAD = 1.5f
+// How much the cover leads the surface: 2 sweeps briskly to center so it never lags on the left.
+private const val COVER_LEAD = 2.0f

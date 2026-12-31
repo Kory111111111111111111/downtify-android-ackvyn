@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.feature.settings
 
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -75,11 +76,11 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun theFloatingNavigationBarIsASwitchThatStartsOn() {
+    fun theFloatingNavigationBarIsASwitchThatStartsOff() {
         var value: Boolean? = null
         show(actions = SettingsActions(onFloatingNavBar = { value = it }))
-        compose.onNodeWithText("Floating navigation bar").performScrollTo().assertIsOn().performClick()
-        assertEquals(false, value)
+        compose.onNodeWithText("Floating navigation bar").performScrollTo().assertIsOff().performClick()
+        assertEquals(true, value)
     }
 
     @Test

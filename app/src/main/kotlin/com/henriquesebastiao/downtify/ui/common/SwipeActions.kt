@@ -14,7 +14,12 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,6 +34,129 @@ import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import kotlinx.coroutines.launch
 
+/** Visual + behavioral spec for a single swipe direction on a list row. */
+data class SwipeSpec(
+    @DrawableRes val icon: Int,
+    val label: String,
+    val containerColor: Color,
+    val contentColor: Color,
+    val onSwiped: () -> Unit,
+    val resetAfter: Boolean = true,
+)
+
+/**
+ * Bidirectional swipeable row supporting optional [startToEnd] (swipe right) and [endToStart]
+ * (swipe left) actions. Each direction is enabled only when its [SwipeSpec] is non-null.
+ *
+ * Locks the visual background to the gesture's initial direction until the row settles back to
+ * [SwipeToDismissBoxValue.Settled], preventing spring overshoot from strobing between the two
+ * directions' colors.
+ */
+@Composable
+fun SwipeableTrackRow(
+    startToEnd: SwipeSpec?,
+    endToStart: SwipeSpec?,
+    modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape,
+    content: @Composable RowScope.() -> Unit,
+) {
+    if (startToEnd == null && endToStart == null) {
+        Row(modifier = modifier, content = content)
+        return
+    }
+    val state = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    var lockedDirection by remember { mutableStateOf(SwipeToDismissBoxValue.Settled) }
+    var resetting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.dismissDirection, state.currentValue, resetting) {
+        when {
+            resetting -> {
+                if (state.currentValue == SwipeToDismissBoxValue.Settled &&
+                    state.dismissDirection == SwipeToDismissBoxValue.Settled
+                ) {
+                    resetting = false
+                    lockedDirection = SwipeToDismissBoxValue.Settled
+                }
+            }
+            state.dismissDirection == SwipeToDismissBoxValue.Settled &&
+                state.currentValue == SwipeToDismissBoxValue.Settled -> {
+                lockedDirection = SwipeToDismissBoxValue.Settled
+            }
+            lockedDirection == SwipeToDismissBoxValue.Settled &&
+                state.dismissDirection != SwipeToDismissBoxValue.Settled -> {
+                lockedDirection = state.dismissDirection
+            }
+        }
+    }
+
+    SwipeToDismissBox(
+        state = state,
+        backgroundContent = {
+            val active = when (lockedDirection) {
+                SwipeToDismissBoxValue.StartToEnd -> startToEnd
+                SwipeToDismissBoxValue.EndToStart -> endToStart
+                SwipeToDismissBoxValue.Settled -> null
+            }
+            if (active != null) {
+                val isStart = lockedDirection == SwipeToDismissBoxValue.StartToEnd
+                Row(
+                    Modifier.fillMaxSize().background(active.containerColor, shape).padding(horizontal = Spacing.xl),
+                    horizontalArrangement = if (isStart) Arrangement.Start else Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isStart) {
+                        Icon(painterResource(active.icon), contentDescription = null, tint = active.contentColor)
+                        Text(
+                            active.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = active.contentColor,
+                            modifier = Modifier.padding(horizontal = Spacing.sm),
+                        )
+                    } else {
+                        Text(
+                            active.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = active.contentColor,
+                            modifier = Modifier.padding(horizontal = Spacing.sm),
+                        )
+                        Icon(painterResource(active.icon), contentDescription = null, tint = active.contentColor)
+                    }
+                }
+            }
+        },
+        enableDismissFromStartToEnd = startToEnd != null && !resetting,
+        enableDismissFromEndToStart = endToStart != null && !resetting,
+        onDismiss = { value ->
+            if (resetting) return@SwipeToDismissBox
+            val spec = when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> startToEnd
+                SwipeToDismissBoxValue.EndToStart -> endToStart
+                SwipeToDismissBoxValue.Settled -> null
+            }
+            if (spec != null) {
+                lockedDirection = value
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                spec.onSwiped()
+                if (spec.resetAfter) {
+                    resetting = true
+                    scope.launch {
+                        try {
+                            state.reset()
+                        } finally {
+                            resetting = false
+                            lockedDirection = SwipeToDismissBoxValue.Settled
+                        }
+                    }
+                }
+            }
+        },
+        modifier = modifier,
+        content = content,
+    )
+}
+
 /**
  * Swipe a song to the right to add it to the queue, as in Spotify. The row
  * springs back once the swipe passes the threshold; nothing is dismissed.
@@ -40,14 +168,16 @@ fun SwipeToQueue(
     shape: Shape = RectangleShape,
     content: @Composable RowScope.() -> Unit,
 ) {
-    SwipeAction(
-        direction = SwipeToDismissBoxValue.StartToEnd,
-        icon = DowntifyIcons.AddToQueue,
-        label = stringResource(R.string.track_add_to_queue),
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        resetAfter = true,
-        onSwiped = onAddToQueue,
+    SwipeableTrackRow(
+        startToEnd = SwipeSpec(
+            icon = DowntifyIcons.AddToQueue,
+            label = stringResource(R.string.track_add_to_queue),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            onSwiped = onAddToQueue,
+            resetAfter = true,
+        ),
+        endToStart = null,
         shape = shape,
         modifier = modifier,
         content = content,
@@ -62,67 +192,17 @@ fun SwipeToRemove(
     shape: Shape = RectangleShape,
     content: @Composable RowScope.() -> Unit,
 ) {
-    SwipeAction(
-        direction = SwipeToDismissBoxValue.EndToStart,
-        icon = DowntifyIcons.Delete,
-        label = stringResource(R.string.player_queue_remove),
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        resetAfter = false,
-        onSwiped = onRemove,
+    SwipeableTrackRow(
+        startToEnd = null,
+        endToStart = SwipeSpec(
+            icon = DowntifyIcons.Delete,
+            label = stringResource(R.string.player_queue_remove),
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            onSwiped = onRemove,
+            resetAfter = false,
+        ),
         shape = shape,
-        modifier = modifier,
-        content = content,
-    )
-}
-
-@Composable
-private fun SwipeAction(
-    direction: SwipeToDismissBoxValue,
-    @DrawableRes icon: Int,
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-    resetAfter: Boolean,
-    onSwiped: () -> Unit,
-    shape: Shape,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val state = rememberSwipeToDismissBoxState()
-    val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
-    val startToEnd = direction == SwipeToDismissBoxValue.StartToEnd
-    SwipeToDismissBox(
-        state = state,
-        backgroundContent = {
-            // Only while this direction is being swiped: settling back shows nothing.
-            if (state.dismissDirection == direction) {
-                Row(
-                    // Behind a card the color takes the card's corners.
-                    Modifier.fillMaxSize().background(containerColor, shape).padding(horizontal = Spacing.xl),
-                    horizontalArrangement = if (startToEnd) Arrangement.Start else Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(icon), contentDescription = null, tint = contentColor)
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = contentColor,
-                        modifier = Modifier.padding(horizontal = Spacing.sm),
-                    )
-                }
-            }
-        },
-        enableDismissFromStartToEnd = startToEnd,
-        enableDismissFromEndToStart = !startToEnd,
-        onDismiss = { value ->
-            if (value == direction) {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onSwiped()
-                if (resetAfter) scope.launch { state.reset() }
-            }
-        },
         modifier = modifier,
         content = content,
     )

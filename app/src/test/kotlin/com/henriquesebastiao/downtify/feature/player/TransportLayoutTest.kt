@@ -81,7 +81,9 @@ class TransportLayoutTest {
         show(songState)
         val play = compose.onNodeWithContentDescription("Pause").bounds()
         val previous = compose.onNodeWithContentDescription("Previous").bounds()
-        assertEquals(76f * 2, play.height, 1f)
+        assertEquals(88f * 2, play.height, 1f)
+        assertEquals(64f * 2, previous.height, 1f)
+        assertTrue(play.height > previous.height)
         assertTrue(play.width > previous.width)
     }
 
@@ -89,7 +91,8 @@ class TransportLayoutTest {
     @Test
     fun aShortScreenGetsTheCompactTransport() {
         show(songState)
-        assertEquals(56f * 2, compose.onNodeWithContentDescription("Pause").bounds().height, 1f)
+        assertEquals(64f * 2, compose.onNodeWithContentDescription("Pause").bounds().height, 1f)
+        assertEquals(52f * 2, compose.onNodeWithContentDescription("Previous").bounds().height, 1f)
         assertGaps(listOf("Previous", "Pause", "Next"), 7.5f * 2)
     }
 

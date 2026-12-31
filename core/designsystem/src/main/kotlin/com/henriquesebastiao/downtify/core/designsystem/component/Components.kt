@@ -137,14 +137,14 @@ fun PlayingBars(
         value
     }
     Row(
-        modifier = modifier.size(20.dp, 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        modifier = modifier.size(28.dp, 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.Bottom,
     ) {
         heights.forEach { h ->
             Box(
                 Modifier
-                    .width(3.dp)
+                    .width(4.dp)
                     .fillMaxHeight(h)
                     .background(color, RoundedCornerShape(2.dp)),
             )

@@ -142,9 +142,11 @@ class LibraryViewModel @Inject constructor(
         library.syncStatus,
         player.nowPlaying,
     ) { content, (tabName, order), syncStatus, playing ->
-        val resolvedTab = tabName?.let { n -> LibraryTab.entries.firstOrNull { it.name == n } }
-            ?: order.firstOrNull()
-            ?: LibraryTab.Songs
+        val nonLikedCount = content.playlists.count { it.playlist != null }
+        val defaultTab = order.firstOrNull()?.let { first ->
+            if (first == LibraryTab.Playlists && nonLikedCount == 0) LibraryTab.Songs else first
+        } ?: LibraryTab.Songs
+        val resolvedTab = tabName?.let { n -> LibraryTab.entries.firstOrNull { it.name == n } } ?: defaultTab
         content.copy(
             tab = resolvedTab,
             tabOrder = order,
@@ -193,6 +195,11 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { library.setLiked(track.id, track.id !in uiState.value.likedIds) }
     }
 
+    fun togglePlaylistFavorite(playlist: Playlist) {
+        if (!playlist.favoriteSupported) return
+        viewModelScope.launch { library.setPlaylistFavorite(playlist.name, !playlist.favorite) }
+    }
+
     // [descending] reverses the first key only: an artist's albums stay by year, an album's songs by number.
     private fun albumOrder(sort: LibrarySort, descending: Boolean): Comparator<Album> = when (sort) {
         LibrarySort.RecentlyAdded -> compareBy<Album> { it.added }.directed(descending)
@@ -236,8 +243,9 @@ class LibraryViewModel @Inject constructor(
         val others = playlists.filterNot { it.liked }.map { p ->
             val tracks = snapshot?.tracks(p.trackIds).orEmpty()
             PlaylistItem(p, p.title, p.trackIds.size, tracks.firstOrNull { it.hasCover }?.id, tracks)
-        }
-        return (listOf(likedItem) + others).sortedByDescending { it.playlist?.favorite == true }
+        }.sortedByDescending { it.playlist?.favorite == true }
+        // Liked songs is always pinned to the upper-left slot (index 0).
+        return listOf(likedItem) + others
     }
 
     private companion object {

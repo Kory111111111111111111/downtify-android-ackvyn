@@ -123,6 +123,7 @@ fun LibraryRoute(
         navigation = navigation,
         onSelectTab = viewModel::selectTab,
         onReorderTabs = viewModel::setTabOrder,
+        onTogglePlaylistFavorite = viewModel::togglePlaylistFavorite,
         onSort = viewModel::setSort,
         onSortDescending = viewModel::setSortDescending,
         onToggleLayout = viewModel::toggleLayout,
@@ -158,6 +159,7 @@ fun LibraryScreen(
     onShuffle: () -> Unit = {},
     onSortDescending: (Boolean) -> Unit = {},
     onReorderTabs: (List<LibraryTab>) -> Unit = {},
+    onTogglePlaylistFavorite: (com.henriquesebastiao.downtify.core.model.Playlist) -> Unit = {},
     modifier: Modifier = Modifier,
     trackActions: TrackActions = TrackActions(),
 ) {
@@ -205,7 +207,7 @@ fun LibraryScreen(
                             else -> when (state.tab) {
                                 LibraryTab.Albums -> Albums(state, navigation)
                                 LibraryTab.Artists -> Artists(state, navigation)
-                                LibraryTab.Playlists -> Playlists(state, navigation)
+                                LibraryTab.Playlists -> Playlists(state, navigation, onTogglePlaylistFavorite)
                                 LibraryTab.Songs -> Songs(state, onPlaySong, trackActions)
                             }
                         }
@@ -650,7 +652,11 @@ private fun Artists(state: LibraryUiState, navigation: LibraryNavigation) {
 }
 
 @Composable
-private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
+private fun Playlists(
+    state: LibraryUiState,
+    navigation: LibraryNavigation,
+    onTogglePlaylistFavorite: (com.henriquesebastiao.downtify.core.model.Playlist) -> Unit,
+) {
     val covers = LocalCoverUrls.current
     val liked = stringResource(R.string.liked_songs)
     fun open(item: PlaylistItem) = item.playlist?.let { navigation.onPlaylist(it.name) } ?: navigation.onLiked()
@@ -674,12 +680,17 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(state.playlists, key = { it.playlist?.name ?: "" }) { item ->
+                    val playlist = item.playlist
                     CoverCard(
-                        title = item.playlist?.title ?: liked,
+                        title = playlist?.title ?: liked,
                         subtitle = songsCount(item.count),
                         coverUrl = cover(item, 300),
                         onClick = { open(item) },
                         placeholderIcon = placeholder(item),
+                        pinned = playlist?.favorite == true,
+                        onLongClick = playlist?.takeIf { it.favoriteSupported }?.let { p ->
+                            { onTogglePlaylistFavorite(p) }
+                        },
                     )
                 }
             }
@@ -688,12 +699,37 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
             val list = rememberLazyListState()
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = listGap) {
                 items(state.playlists, key = { it.playlist?.name ?: "" }) { item ->
+                    val playlist = item.playlist
                     CoverItem(
-                        title = item.playlist?.title ?: liked,
+                        title = playlist?.title ?: liked,
                         subtitle = songsCount(item.count),
                         coverUrl = cover(item, 150),
                         onClick = { open(item) },
                         placeholderIcon = placeholder(item),
+                        trailing = if (playlist?.favoriteSupported == true) {
+                            {
+                                FilledTonalIconButton(onClick = { onTogglePlaylistFavorite(playlist) }) {
+                                    Icon(
+                                        painterResource(
+                                            if (playlist.favorite) {
+                                                DowntifyIcons.FavoriteFilled
+                                            } else {
+                                                DowntifyIcons.Favorite
+                                            },
+                                        ),
+                                        contentDescription = stringResource(
+                                            if (playlist.favorite) {
+                                                R.string.playlist_remove_favorite
+                                            } else {
+                                                R.string.playlist_add_favorite
+                                            },
+                                        ),
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
                     )
                 }
             }

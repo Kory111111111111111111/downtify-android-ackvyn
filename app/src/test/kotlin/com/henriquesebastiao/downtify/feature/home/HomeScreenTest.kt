@@ -74,24 +74,16 @@ class HomeScreenTest {
     }
 
     @Test
-    fun aRecentTileAndTheShortcutsOpenWhatTheySay() {
+    fun aRecentTileOpensAndShortcutCardsAreRemoved() {
         var opened: RecentContext? = null
-        var similar = 0
-        var discover = 0
-        show(state, onOpenRecent = { opened = it }, onOpenSimilar = { similar++ }, onOpenDiscover = { discover++ })
-        fun tap(text: String) {
-            // The page, not the carousel of recent albums inside it.
-            val page =
-                hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
-            compose.onNode(page).performScrollToNode(hasText(text))
-            compose.onNodeWithText(text).performClick()
-        }
-        tap("Liked songs")
+        show(state, onOpenRecent = { opened = it })
+        val page =
+            hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        compose.onNode(page).performScrollToNode(hasText("Liked songs"))
+        compose.onNodeWithText("Liked songs").performClick()
         assertEquals(liked, opened)
-        tap("Similar tracks")
-        tap("Discover")
-        assertEquals(1, similar)
-        assertEquals(1, discover)
+        compose.onNodeWithText("Similar tracks").assertDoesNotExist()
+        compose.onNodeWithText("Discover").assertDoesNotExist()
     }
 
     @Test

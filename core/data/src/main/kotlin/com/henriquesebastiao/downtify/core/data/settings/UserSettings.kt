@@ -14,6 +14,9 @@ enum class CastEngine { Auto, Native }
 /** Selectable adaptive/themed launcher icon style (all support Android 13+ Material You monochrome). */
 enum class AppIcon { Classic, Pulse, Vinyl, Ackvyn, Wavfin }
 
+/** Action performed when swiping a track row left or right. */
+enum class TrackSwipeAction { None, AddToQueue, ToggleLike, FindSimilar, GoToArtist, GoToAlbum }
+
 enum class LibraryLayout { Grid, List }
 
 enum class LibrarySort {
@@ -33,8 +36,8 @@ data class UserSettings(
     /** True black instead of the dark gray in the dark theme, for OLED screens. Off by default. */
     val amoled: Boolean = false,
     val font: AppFont = AppFont.Default,
-    /** The navigation bar floats as a pill over the content; off, it spans the screen's width. */
-    val floatingNavBar: Boolean = true,
+    /** The navigation bar floats as a pill over the content; off (default), it spans the screen's width. */
+    val floatingNavBar: Boolean = false,
     val wifiQuality: StreamQuality = StreamQuality.Original,
     val mobileQuality: StreamQuality = StreamQuality.MobileDefault,
     val normalizeVolume: Boolean = false,
@@ -58,10 +61,14 @@ data class UserSettings(
     val libraryTabOrder: List<String> = DEFAULT_LIBRARY_TAB_ORDER,
     /** Selected M3E launcher icon style. */
     val appIcon: AppIcon = AppIcon.Classic,
+    /** Action triggered when swiping a track row right (start-to-end). */
+    val swipeRightAction: TrackSwipeAction = TrackSwipeAction.AddToQueue,
+    /** Action triggered when swiping a track row left (end-to-start). */
+    val swipeLeftAction: TrackSwipeAction = TrackSwipeAction.ToggleLike,
 ) {
     companion object {
         const val DEFAULT_OFFLINE_LIMIT = 8_000_000_000L
-        val DEFAULT_LIBRARY_TAB_ORDER = listOf("Songs", "Albums", "Artists", "Playlists")
+        val DEFAULT_LIBRARY_TAB_ORDER = listOf("Playlists", "Songs", "Albums", "Artists")
 
         /** The choices Settings offers, in bytes (decimal GB, like the system's storage screen). */
         val OFFLINE_LIMITS = listOf(1L, 2L, 4L, 8L, 16L, 32L, 64L).map { it * 1_000_000_000L } +

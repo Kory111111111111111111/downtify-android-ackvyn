@@ -58,11 +58,19 @@ class AboutScreenTest {
     @Test
     fun sourceCodeAndLicenseHaveTheirOwnRows() {
         var source = false
+        var ackvynSource = false
         var license = false
-        show(AboutActions(onOpenSource = { source = true }, onOpenLicense = { license = true }))
-        compose.onNodeWithText("Source code").performClick()
-        compose.onNodeWithText("GNU General Public License v3.0").performClick()
-        assertEquals(true to true, source to license)
+        show(
+            AboutActions(
+                onOpenSource = { source = true },
+                onOpenAckvynSource = { ackvynSource = true },
+                onOpenLicense = { license = true },
+            ),
+        )
+        compose.onNodeWithText("Downtify Android Source Code").performClick()
+        compose.onNodeWithText("Downtify (ACKVYN) Source Code").performClick()
+        compose.onNodeWithText("GNU General Public License v3.0").performScrollTo().performClick()
+        assertEquals(Triple(true, true, true), Triple(source, ackvynSource, license))
     }
 
     @Test

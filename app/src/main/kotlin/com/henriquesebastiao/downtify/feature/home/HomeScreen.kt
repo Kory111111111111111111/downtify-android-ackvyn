@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -160,7 +161,9 @@ fun HomeScreen(
                     }
 
                     state.libraryEmpty -> item(key = "empty") {
-                        if (state.favoritePlaylists.isNotEmpty()) HomeAccess(state, onOpenRecent)
+                        if (state.favoritePlaylists.isNotEmpty()) {
+                            FavoritePlaylistsShelf(state.favoritePlaylists, onOpenRecent)
+                        }
                         EmptyState(
                             icon = DowntifyIcons.Library,
                             title = stringResource(R.string.home_empty_title),
@@ -170,23 +173,17 @@ fun HomeScreen(
                     }
 
                     else -> {
-                        if (state.jumpBackIn.isNotEmpty() || state.favoritePlaylists.isNotEmpty()) {
-                            item(key = "access") { HomeAccess(state, onOpenRecent) }
+                        if (state.jumpBackIn.isNotEmpty()) {
+                            item(key = "jump-back-in") { HomeAccess(state, onOpenRecent) }
+                        }
+                        if (state.favoritePlaylists.isNotEmpty()) {
+                            item(key = "favorite-playlists") {
+                                FavoritePlaylistsShelf(state.favoritePlaylists, onOpenRecent)
+                            }
                         }
                         if (state.recentlyAdded.isNotEmpty()) {
                             item(key = "recent") { RecentlyAdded(state.recentlyAdded, onOpenAlbum, onSeeAll) }
                         }
-                    }
-                }
-                if (!state.loading) {
-                    item(key = "shortcuts") {
-                        Shortcuts(
-                            showDiscover = state.showDiscover && !state.libraryEmpty,
-                            showPodcasts = state.showPodcasts,
-                            onOpenDiscover = onOpenDiscover,
-                            onOpenPodcasts = onOpenPodcasts,
-                            onOpenSimilar = onOpenSimilar,
-                        )
                     }
                 }
             }
@@ -279,25 +276,113 @@ private fun Shortcut(icon: Int, title: String, body: String, onClick: () -> Unit
 
 @Composable
 private fun HomeAccess(state: HomeUiState, onOpen: (RecentContext) -> Unit) {
-    val favorites = state.favoritePlaylists.map { playlist ->
-        RecentContext(PlaybackContextType.Playlist, playlist.name, playlist.title, playlist.trackIds.firstOrNull(), 0)
-    }
     val playlists = state.favoritePlaylists.associateBy { it.name }
-    BoxWithConstraints {
-        val columns = if (maxWidth >= 480.dp) 3 else 2
-        val recentTitle = stringResource(R.string.home_jump_back_in)
-        val favoriteTitle = stringResource(R.string.favorite_playlists)
-        if (maxWidth >= 840.dp && state.jumpBackIn.isNotEmpty() && favorites.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth()) {
-                QuickAccessSection(recentTitle, state.jumpBackIn, playlists, columns, onOpen, Modifier.weight(1f))
-                QuickAccessSection(favoriteTitle, favorites, playlists, columns, onOpen, Modifier.weight(1f))
-            }
-        } else {
-            Column {
-                if (state.jumpBackIn.isNotEmpty()) {
-                    QuickAccessSection(recentTitle, state.jumpBackIn, playlists, columns, onOpen)
+    if (state.jumpBackIn.isNotEmpty()) {
+        JumpBackInShelf(stringResource(R.string.home_jump_back_in), state.jumpBackIn, playlists, onOpen)
+    }
+}
+
+@Composable
+private fun JumpBackInShelf(
+    title: String,
+    entries: List<RecentContext>,
+    playlists: Map<String, Playlist>,
+    onOpen: (RecentContext) -> Unit,
+) {
+    val covers = LocalCoverUrls.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val liked = stringResource(R.string.liked_songs)
+    Column(Modifier.padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        SectionHeader(title, actionLabel = stringResource(R.string.home_see_all), onAction = { expanded = true })
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Spacing.screen),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            items(entries, key = { "${it.type}:${it.refId}" }) { entry ->
+                val label = when (entry.type) {
+                    PlaybackContextType.Liked -> liked
+                    PlaybackContextType.Songs -> stringResource(R.string.library_songs)
+                    else -> entry.title
                 }
-                if (favorites.isNotEmpty()) QuickAccessSection(favoriteTitle, favorites, playlists, columns, onOpen)
+                val coverUrl = when (entry.type) {
+                    PlaybackContextType.Playlist -> playlists[entry.refId]?.let {
+                        covers.playlist(it, entry.coverTrackId, 300)
+                    } ?: covers.track(entry.coverTrackId, 300)
+                    else -> covers.track(entry.coverTrackId, 300)
+                }
+                val icon = when (entry.type) {
+                    PlaybackContextType.Liked -> DowntifyIcons.FavoriteFilled
+                    PlaybackContextType.Songs -> DowntifyIcons.Song
+                    PlaybackContextType.Playlist -> DowntifyIcons.Playlist
+                    PlaybackContextType.Artist -> DowntifyIcons.Artist
+                    else -> DowntifyIcons.Album
+                }
+                CoverCard(
+                    title = label,
+                    subtitle = null,
+                    coverUrl = coverUrl,
+                    onClick = { onOpen(entry) },
+                    shape = DowntifyShape.Artwork,
+                    placeholderIcon = icon,
+                    modifier = Modifier.width(140.dp),
+                )
+            }
+        }
+    }
+    if (expanded) {
+        AlertDialog(
+            onDismissRequest = { expanded = false },
+            title = { Text(title) },
+            text = {
+                LazyColumn(
+                    Modifier.heightIn(max = 480.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    items(entries) { entry ->
+                        QuickAccessTile(entry, playlists, {
+                            expanded = false
+                            onOpen(it)
+                        }, Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.action_close)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun FavoritePlaylistsShelf(playlists: List<Playlist>, onOpen: (RecentContext) -> Unit) {
+    val covers = LocalCoverUrls.current
+    Column(Modifier.padding(top = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        SectionHeader(stringResource(R.string.favorite_playlists))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Spacing.screen),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            items(playlists, key = { it.name }) { playlist ->
+                val trackCount = playlist.trackIds.size
+                CoverCard(
+                    title = playlist.title,
+                    subtitle = pluralStringResource(R.plurals.songs_count, trackCount, trackCount),
+                    coverUrl = covers.playlist(playlist, playlist.trackIds.firstOrNull(), 300),
+                    onClick = {
+                        onOpen(
+                            RecentContext(
+                                PlaybackContextType.Playlist,
+                                playlist.name,
+                                playlist.title,
+                                playlist.trackIds.firstOrNull(),
+                                0,
+                            ),
+                        )
+                    },
+                    shape = DowntifyShape.Artwork,
+                    placeholderIcon = DowntifyIcons.Playlist,
+                    modifier = Modifier.width(164.dp),
+                )
             }
         }
     }

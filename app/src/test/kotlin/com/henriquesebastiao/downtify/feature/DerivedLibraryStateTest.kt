@@ -114,6 +114,8 @@ class DerivedLibraryStateTest {
             catalog,
             queue,
             remotePlayback,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
         )
         viewModels.put("subject", model)
         model.uiState.test {
@@ -178,6 +180,8 @@ class DerivedLibraryStateTest {
                 catalog,
                 queue,
                 remotePlayback,
+                mockk(relaxed = true),
+                mockk(relaxed = true),
             )
             viewModels.put("subject", model)
             model.uiState.test {

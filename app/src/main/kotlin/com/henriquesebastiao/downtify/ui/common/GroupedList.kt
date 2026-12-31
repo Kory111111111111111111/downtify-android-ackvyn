@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -115,6 +116,7 @@ fun GroupedListItem(
             shapes = shapes,
             modifier = modifier,
             enabled = row.enabled,
+            verticalAlignment = Alignment.CenterVertically,
             leadingContent = leading,
             trailingContent = action.trailingIcon?.let { icon ->
                 {
@@ -136,6 +138,7 @@ fun GroupedListItem(
             shapes = shapes,
             modifier = modifier,
             enabled = row.enabled,
+            verticalAlignment = Alignment.CenterVertically,
             leadingContent = leading,
             trailingContent = { Switch(checked = action.checked, onCheckedChange = null, enabled = row.enabled) },
             supportingContent = supporting,
@@ -148,6 +151,7 @@ fun GroupedListItem(
                 SegmentedListItem(
                     shapes = shapes,
                     enabled = row.enabled,
+                    verticalAlignment = Alignment.CenterVertically,
                     leadingContent = leading,
                     supportingContent = supporting,
                     colors = colors,

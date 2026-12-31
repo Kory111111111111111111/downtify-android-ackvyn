@@ -21,16 +21,16 @@ class AppearanceSettingsTest {
     }
 
     @Test
-    fun `a fresh install gets Google Sans Flex and the floating navigation bar`() = runTest {
+    fun `a fresh install gets Google Sans Flex and the full-width navigation bar`() = runTest {
         val settings = SettingsRepository(store).settings.first()
         assertEquals(AppFont.GoogleSansFlex, settings.font)
-        assertTrue(settings.floatingNavBar)
+        assertFalse(settings.floatingNavBar)
     }
 
     @Test
-    fun `the full-width navigation bar survives repository recreation`() = runTest {
-        SettingsRepository(store).setFloatingNavBar(false)
-        assertFalse(SettingsRepository(store).settings.first().floatingNavBar)
+    fun `the floating navigation bar survives repository recreation`() = runTest {
+        SettingsRepository(store).setFloatingNavBar(true)
+        assertTrue(SettingsRepository(store).settings.first().floatingNavBar)
     }
 
     @Test

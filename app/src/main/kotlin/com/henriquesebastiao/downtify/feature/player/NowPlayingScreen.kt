@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -258,11 +259,12 @@ private fun Header(
                 .weight(1f)
                 .then(
                     when {
-                        episode != null -> Modifier.clickable { actions.onGoToShow(episode.showId) }
-                        context != null && from != null -> Modifier.clickable { actions.onOpenContext(context) }
+                        episode != null -> Modifier.heightIn(min = 48.dp).clickable { actions.onGoToShow(episode.showId) }
+                        context != null && from != null -> Modifier.heightIn(min = 48.dp).clickable { actions.onOpenContext(context) }
                         else -> Modifier
                     },
                 ),
+            verticalArrangement = Arrangement.Center,
         ) {
             val (overline, title) = when {
                 episode != null -> stringResource(R.string.player_playing_from_podcast) to episode.showName
@@ -351,7 +353,13 @@ private fun TitleBlock(title: String, artist: String, onArtist: (() -> Unit)?) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier
                 .alpha(SUBTITLE_ALPHA)
-                .then(if (onArtist != null) Modifier.clickable(onClick = onArtist) else Modifier),
+                .then(
+                    if (onArtist != null) {
+                        Modifier.minimumInteractiveComponentSize().clickable(onClick = onArtist)
+                    } else {
+                        Modifier
+                    },
+                ),
         )
     }
 }

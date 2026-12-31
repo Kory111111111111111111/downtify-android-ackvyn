@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -25,10 +27,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -65,6 +74,9 @@ fun SimilarRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: S
             snackbar.showSnackbar(
                 when (message) {
                     is SimilarMessage.Queued -> resources.getString(R.string.search_queued_one, message.title)
+                    is SimilarMessage.AddedToPlaylist ->
+                        resources.getString(R.string.similar_added_to_playlist, message.playlistName)
+                    SimilarMessage.PlaylistEditFailed -> resources.getString(R.string.similar_playlist_edit_failed)
                     SimilarMessage.NoStream -> resources.getString(R.string.similar_no_stream)
                     SimilarMessage.RequestFailed -> resources.getString(R.string.search_request_failed)
                     SimilarMessage.Unreachable -> resources.getString(R.string.search_unreachable)
@@ -79,6 +91,7 @@ fun SimilarRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: S
         onArtistChange = viewModel::onArtistChange,
         onTrackChange = viewModel::onTrackChange,
         onFind = viewModel::search,
+        onClear = viewModel::clear,
         onRetry = viewModel::retry,
         onBack = onBack,
         onPlay = viewModel::playRemote,
@@ -87,6 +100,8 @@ fun SimilarRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: S
         onLoadMore = viewModel::loadMore,
         onToggleLike = viewModel::toggleLike,
         onShowLyrics = viewModel::showLyrics,
+        onAddToFoundMusic = viewModel::addToFoundMusic,
+        onAddToPlaylist = viewModel::addToPlaylist,
         snackbarHostState = snackbar,
         modifier = modifier,
     )
@@ -108,15 +123,20 @@ fun SimilarScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onClear: () -> Unit = {},
     onPlay: (RemoteSong, List<RemoteSong>) -> Unit = { _, _ -> },
     onPivot: (RemoteSong) -> Unit = {},
     onDownload: (RemoteSong) -> Unit = {},
     onLoadMore: () -> Unit = {},
     onToggleLike: (Track) -> Unit = {},
     onShowLyrics: (Track) -> Unit = {},
+    onAddToFoundMusic: (Track) -> Unit = {},
+    onAddToPlaylist: (String, Track) -> Unit = { _, _ -> },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var playlistTarget by remember { mutableStateOf<Track?>(null) }
+    val hasSession = state.searched || state.songs.isNotEmpty() || artist.isNotBlank() || track.isNotBlank()
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
@@ -126,6 +146,13 @@ fun SimilarScreen(
                 onBack = onBack,
                 backLabel = stringResource(R.string.action_back),
                 scrollBehavior = scrollBehavior,
+                actions = {
+                    if (hasSession) {
+                        TextButton(onClick = onClear) {
+                            Text(stringResource(R.string.search_clear))
+                        }
+                    }
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -255,6 +282,7 @@ fun SimilarScreen(
                             isPlaying = playing && state.isPlaying,
                             onToggleLike = onToggleLike,
                             onShowLyrics = onShowLyrics,
+                            onAddToPlaylist = { playlistTarget = it },
                         )
                     }
                     if (state.hasMore) {
@@ -276,6 +304,65 @@ fun SimilarScreen(
                 )
             }
         }
+    }
+
+    playlistTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { playlistTarget = null },
+            title = { Text(stringResource(R.string.similar_add_to_playlist)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                playlistTarget = null
+                                onAddToFoundMusic(target)
+                            }
+                            .padding(vertical = Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    ) {
+                        Icon(
+                            painterResource(DowntifyIcons.Add),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            stringResource(R.string.similar_add_to_found_music),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (state.playlists.isNotEmpty()) {
+                        HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+                        state.playlists.forEach { playlist ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        playlistTarget = null
+                                        onAddToPlaylist(playlist.name, target)
+                                    }
+                                    .padding(vertical = Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                            ) {
+                                Icon(painterResource(DowntifyIcons.Playlist), contentDescription = null)
+                                Text(playlist.title, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { playlistTarget = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 }
 

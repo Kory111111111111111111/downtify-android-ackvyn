@@ -69,6 +69,7 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.settings.AppIcon
+import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.data.settings.CastEngine
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
@@ -155,6 +156,8 @@ fun SettingsRoute(
             onFont = viewModel::setFont,
             onFloatingNavBar = viewModel::setFloatingNavBar,
             onAppIcon = viewModel::setAppIcon,
+            onSwipeRightAction = viewModel::setSwipeRightAction,
+            onSwipeLeftAction = viewModel::setSwipeLeftAction,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
@@ -220,6 +223,8 @@ data class SettingsActions(
     val onAutoCheckUpdates: (Boolean) -> Unit = {},
     val onCastEngine: (CastEngine) -> Unit = {},
     val onAppIcon: (AppIcon) -> Unit = {},
+    val onSwipeRightAction: (TrackSwipeAction) -> Unit = {},
+    val onSwipeLeftAction: (TrackSwipeAction) -> Unit = {},
 )
 
 private enum class SettingsDialog {
@@ -234,6 +239,8 @@ private enum class SettingsDialog {
     UpdateAvailable,
     CastEngine,
     AppIcon,
+    SwipeRight,
+    SwipeLeft,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -353,6 +360,24 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                 actions.onAppIcon(it)
                 dialog = null
             },
+            onDismiss = { dialog = null },
+        )
+
+        SettingsDialog.SwipeRight -> ChoiceDialog(
+            title = stringResource(R.string.settings_swipe_right),
+            options = TrackSwipeAction.entries,
+            selected = state.settings.swipeRightAction,
+            label = { stringResource(it.label) },
+            onSelect = actions.onSwipeRightAction,
+            onDismiss = { dialog = null },
+        )
+
+        SettingsDialog.SwipeLeft -> ChoiceDialog(
+            title = stringResource(R.string.settings_swipe_left),
+            options = TrackSwipeAction.entries,
+            selected = state.settings.swipeLeftAction,
+            label = { stringResource(it.label) },
+            onSelect = actions.onSwipeLeftAction,
             onDismiss = { dialog = null },
         )
 
@@ -789,6 +814,22 @@ private fun appearanceRows(
             action = RowAction.Toggle(state.settings.floatingNavBar, actions.onFloatingNavBar),
         ),
     )
+    add(
+        GroupedRow(
+            title = stringResource(R.string.settings_swipe_right),
+            summary = stringResource(state.settings.swipeRightAction.label),
+            icon = DowntifyIcons.AddToQueue,
+            action = RowAction.Click({ open(SettingsDialog.SwipeRight) }),
+        ),
+    )
+    add(
+        GroupedRow(
+            title = stringResource(R.string.settings_swipe_left),
+            summary = stringResource(state.settings.swipeLeftAction.label),
+            icon = DowntifyIcons.Favorite,
+            action = RowAction.Click({ open(SettingsDialog.SwipeLeft) }),
+        ),
+    )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         add(
             GroupedRow(
@@ -1081,6 +1122,16 @@ private val AppIcon.label: Int
         AppIcon.Vinyl -> R.string.settings_app_icon_vinyl
         AppIcon.Ackvyn -> R.string.settings_app_icon_ackvyn
         AppIcon.Wavfin -> R.string.settings_app_icon_wavfin
+    }
+
+private val TrackSwipeAction.label: Int
+    get() = when (this) {
+        TrackSwipeAction.None -> R.string.settings_swipe_none
+        TrackSwipeAction.AddToQueue -> R.string.track_add_to_queue
+        TrackSwipeAction.ToggleLike -> R.string.settings_swipe_like
+        TrackSwipeAction.FindSimilar -> R.string.similar_find
+        TrackSwipeAction.GoToArtist -> R.string.track_go_to_artist
+        TrackSwipeAction.GoToAlbum -> R.string.track_go_to_album
     }
 
 private val AppIcon.previewBackground: Color

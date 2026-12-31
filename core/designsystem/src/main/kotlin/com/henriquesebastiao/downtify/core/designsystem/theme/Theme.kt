@@ -30,7 +30,7 @@ fun DowntifyTheme(
     dynamicColor: Boolean = false,
     amoled: Boolean = false,
     font: AppFont = AppFont.Default,
-    floatingNavBar: Boolean = true,
+    floatingNavBar: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = when {
@@ -55,8 +55,8 @@ fun DowntifyTheme(
     }
 }
 
-/** Whether the navigation bar floats as a pill over the content (the default) or spans the screen's width. */
-val LocalFloatingNavBar = staticCompositionLocalOf { true }
+/** Whether the navigation bar floats as a pill over the content or spans the screen's width (default). */
+val LocalFloatingNavBar = staticCompositionLocalOf { false }
 
 /**
  * [this] with true black behind everything, for OLED screens: black pixels are off. The raised
