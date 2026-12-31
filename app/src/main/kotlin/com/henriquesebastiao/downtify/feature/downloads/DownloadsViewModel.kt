@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
 import com.henriquesebastiao.downtify.core.data.offline.DownloadActivity
+import com.henriquesebastiao.downtify.core.data.offline.DownloadStopReason
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.model.OfflineProgress
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -45,6 +46,7 @@ data class DownloadsUiState(
     val keepLiked: Boolean = false,
     val wifiOnly: Boolean = true,
     val activity: DownloadActivity = DownloadActivity.Idle,
+    val stopReason: DownloadStopReason = DownloadStopReason.None,
     val items: List<DownloadItem> = emptyList(),
     /** The server's download queue: what's downloading first, then waiting, failed and done. */
     val serverJobs: List<ServerJob> = emptyList(),
@@ -62,9 +64,10 @@ class DownloadsViewModel @Inject constructor(
     val uiState: StateFlow<DownloadsUiState> = combine(
         offline.state.filterNotNull(),
         offline.activity.onStart { emit(DownloadActivity.Idle) },
+        offline.stopReason,
         queue.jobs,
         tab,
-    ) { state, activity, jobs, tab ->
+    ) { state, activity, stopReason, jobs, tab ->
         DownloadsUiState(
             loading = false,
             tab = DownloadsTab.entries.firstOrNull { it.name == tab } ?: DownloadsTab.Phone,
@@ -77,6 +80,7 @@ class DownloadsViewModel @Inject constructor(
             keepLiked = state.isKept(PlaybackContextType.Liked, ""),
             wifiOnly = state.wifiOnly,
             activity = activity,
+            stopReason = stopReason,
             // Newest first, like the design; downloads still go oldest first.
             items = state.collections.asReversed().map {
                 DownloadItem(it.collection.type, it.collection.refId, it.title, it.coverTrackId, it.progress)
@@ -100,6 +104,10 @@ class DownloadsViewModel @Inject constructor(
 
     fun remove(item: DownloadItem) {
         viewModelScope.launch { offline.setKept(item.type, item.refId, keep = false) }
+    }
+
+    fun retry() {
+        offline.retryDownloads()
     }
 
     private companion object {

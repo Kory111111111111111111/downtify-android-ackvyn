@@ -287,6 +287,11 @@
     <string name="downloads_status_progress">Descargando %1$d de %2$d</string>
     <string name="downloads_status_waiting_wifi">%1$s · esperando Wi-Fi</string>
     <string name="downloads_status_waiting_network">%1$s · esperando conexión</string>
+    <string name="downloads_status_paused">%1$s · en pausa</string>
+    <string name="downloads_status_out_of_space">%1$s · sin espacio suficiente</string>
+    <string name="downloads_status_no_session">%1$s · esperando inicio de sesión</string>
+    <string name="downloads_status_failed">%1$s · algunas canciones fallaron</string>
+    <string name="downloads_retry">Reintentar</string>
     <plurals name="downloads_status_over_limit">
         <item quantity="one">%1$d de %2$d · 1 canción no cabe en el límite de almacenamiento</item>
         <item quantity="many">%1$d de %2$d · %3$d de canciones no caben en el límite de almacenamiento</item>
@@ -415,6 +420,13 @@
     <string name="settings_floating_nav_bar">Barra de navegación flotante</string>
     <string name="settings_floating_nav_bar_body">En el teléfono, la barra es una píldora redondeada en lugar de ocupar todo el ancho de la pantalla</string>
     <string name="settings_font">Fuente</string>
+    <string name="settings_app_icon">Icono de la aplicación</string>
+    <string name="settings_app_icon_body">Todos los iconos admiten estilos monocromáticos de Android. Puede tardar un momento en actualizarse.</string>
+    <string name="settings_app_icon_classic">Clásico</string>
+    <string name="settings_app_icon_pulse">Pulso</string>
+    <string name="settings_app_icon_vinyl">Vinilo</string>
+    <string name="settings_app_icon_ackvyn">Ackvyn</string>
+    <string name="settings_app_icon_wavfin">WAVFin</string>
     <string name="settings_font_downtify">Downtify clásico</string>
     <string name="settings_font_system">Fuente del sistema</string>
     <string name="settings_about_entry">Acerca de Downtify</string>

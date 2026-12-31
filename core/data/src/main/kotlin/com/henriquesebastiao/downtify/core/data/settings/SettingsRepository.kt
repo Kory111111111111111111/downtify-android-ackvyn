@@ -48,6 +48,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             autoCheckUpdates = prefs[AUTO_CHECK_UPDATES] ?: defaults.autoCheckUpdates,
             castEngine = enumOr(prefs[CAST_ENGINE], defaults.castEngine),
             libraryTabOrder = normalizeTabOrder(prefs[LIBRARY_TAB_ORDER]),
+            appIcon = enumOr(prefs[APP_ICON], defaults.appIcon),
         )
     }
 
@@ -137,6 +138,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[CAST_ENGINE] = value.name }
     }
 
+    suspend fun setAppIcon(value: AppIcon) {
+        store.edit { it[APP_ICON] = value.name }
+    }
+
     suspend fun setLibraryTabOrder(order: List<String>) {
         val normalized = normalizeTabOrder(order.joinToString(","))
         store.edit { it[LIBRARY_TAB_ORDER] = normalized.joinToString(",") }
@@ -183,5 +188,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val CAST_ENGINE = stringPreferencesKey("cast_engine")
         val LIBRARY_TAB_ORDER = stringPreferencesKey("library_tab_order")
+        val APP_ICON = stringPreferencesKey("app_icon")
     }
 }

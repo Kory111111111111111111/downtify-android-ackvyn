@@ -279,6 +279,11 @@
     <string name="downloads_status_progress">Λήψη %1$d από %2$d</string>
     <string name="downloads_status_waiting_wifi">%1$s · αναμονή για Wi-Fi</string>
     <string name="downloads_status_waiting_network">%1$s · αναμονή για σύνδεση</string>
+    <string name="downloads_status_paused">%1$s · σε παύση</string>
+    <string name="downloads_status_out_of_space">%1$s · ανεπαρκής χώρος</string>
+    <string name="downloads_status_no_session">%1$s · αναμονή σύνδεσης</string>
+    <string name="downloads_status_failed">%1$s · κάποια τραγούδια απέτυχαν</string>
+    <string name="downloads_retry">Επανάληψη</string>
     <plurals name="downloads_status_over_limit">
         <item quantity="one">%1$d από %2$d · 1 τραγούδι δεν χωράει στο όριο αποθήκευσης</item>
         <item quantity="other">%1$d από %2$d · %3$d τραγούδια δεν χωράνε στο όριο αποθήκευσης</item>
@@ -406,6 +411,13 @@
     <string name="settings_floating_nav_bar">Αιωρούμενη γραμμή πλοήγησης</string>
     <string name="settings_floating_nav_bar_body">Στο τηλέφωνο, η γραμμή γίνεται στρογγυλεμένη κάψουλα αντί να καλύπτει όλο το πλάτος της οθόνης</string>
     <string name="settings_font">Γραμματοσειρά</string>
+    <string name="settings_app_icon">Εικονίδιο εφαρμογής</string>
+    <string name="settings_app_icon_body">Όλα τα εικονίδια υποστηρίζουν μονόχρωμα θέματα Android. Η ανανέωση μπορεί να διαρκέσει λίγο.</string>
+    <string name="settings_app_icon_classic">Κλασικό</string>
+    <string name="settings_app_icon_pulse">Παλμός</string>
+    <string name="settings_app_icon_vinyl">Βινύλιο</string>
+    <string name="settings_app_icon_ackvyn">Ackvyn</string>
+    <string name="settings_app_icon_wavfin">WAVFin</string>
     <string name="settings_font_downtify">Κλασικό Downtify</string>
     <string name="settings_font_system">Γραμματοσειρά συστήματος</string>
     <string name="settings_about_entry">Σχετικά με το Downtify</string>

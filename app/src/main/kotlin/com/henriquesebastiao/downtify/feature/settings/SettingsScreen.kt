@@ -7,7 +7,11 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +50,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -61,6 +68,7 @@ import com.henriquesebastiao.downtify.BuildConfig
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
+import com.henriquesebastiao.downtify.core.data.settings.AppIcon
 import com.henriquesebastiao.downtify.core.data.settings.CastEngine
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
@@ -146,6 +154,7 @@ fun SettingsRoute(
             onAmoled = viewModel::setAmoled,
             onFont = viewModel::setFont,
             onFloatingNavBar = viewModel::setFloatingNavBar,
+            onAppIcon = viewModel::setAppIcon,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
@@ -210,6 +219,7 @@ data class SettingsActions(
     val onInstallUpdate: (File) -> Unit = {},
     val onAutoCheckUpdates: (Boolean) -> Unit = {},
     val onCastEngine: (CastEngine) -> Unit = {},
+    val onAppIcon: (AppIcon) -> Unit = {},
 )
 
 private enum class SettingsDialog {
@@ -223,6 +233,7 @@ private enum class SettingsDialog {
     Unpair,
     UpdateAvailable,
     CastEngine,
+    AppIcon,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -333,6 +344,15 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             label = { stringResource(it.label) },
             labelFont = { it.previewFamily },
             onSelect = actions.onFont,
+            onDismiss = { dialog = null },
+        )
+
+        SettingsDialog.AppIcon -> AppIconDialog(
+            selected = state.settings.appIcon,
+            onSelect = {
+                actions.onAppIcon(it)
+                dialog = null
+            },
             onDismiss = { dialog = null },
         )
 
@@ -755,6 +775,14 @@ private fun appearanceRows(
     )
     add(
         GroupedRow(
+            title = stringResource(R.string.settings_app_icon),
+            summary = stringResource(state.settings.appIcon.label),
+            icon = DowntifyIcons.Palette,
+            action = RowAction.Click({ open(SettingsDialog.AppIcon) }),
+        ),
+    )
+    add(
+        GroupedRow(
             title = stringResource(R.string.settings_floating_nav_bar),
             summary = stringResource(R.string.settings_floating_nav_bar_body),
             icon = DowntifyIcons.FloatingBar,
@@ -1044,4 +1072,104 @@ private fun limitLabel(bytes: Long): String = if (bytes == OfflinePlanner.UNLIMI
     stringResource(R.string.settings_offline_limit_none)
 } else {
     formatBytes(bytes)
+}
+
+private val AppIcon.label: Int
+    get() = when (this) {
+        AppIcon.Classic -> R.string.settings_app_icon_classic
+        AppIcon.Pulse -> R.string.settings_app_icon_pulse
+        AppIcon.Vinyl -> R.string.settings_app_icon_vinyl
+        AppIcon.Ackvyn -> R.string.settings_app_icon_ackvyn
+        AppIcon.Wavfin -> R.string.settings_app_icon_wavfin
+    }
+
+private val AppIcon.previewBackground: Color
+    get() = when (this) {
+        AppIcon.Classic -> Color(0xFF1AD05C)
+        AppIcon.Pulse -> Color(0xFF1AD05C)
+        AppIcon.Vinyl -> Color(0xFF04140A)
+        AppIcon.Ackvyn -> Color(0xFF0D100F)
+        AppIcon.Wavfin -> Color(0xFF0C1A22)
+    }
+
+private val AppIcon.previewForeground: Int
+    get() = when (this) {
+        AppIcon.Classic -> R.drawable.ic_launcher_foreground
+        AppIcon.Pulse -> R.drawable.ic_launcher_pulse_foreground
+        AppIcon.Vinyl -> R.drawable.ic_launcher_vinyl_foreground
+        AppIcon.Ackvyn -> R.drawable.ic_launcher_ackvyn_mark
+        AppIcon.Wavfin -> R.drawable.ic_launcher_wavfin_foreground
+    }
+
+@Composable
+private fun AppIconDialog(selected: AppIcon, onSelect: (AppIcon) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_app_icon)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(
+                    stringResource(R.string.settings_app_icon_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                ) {
+                    AppIcon.entries.forEach { icon ->
+                        val isSelected = icon == selected
+                        val shape = RoundedCornerShape(18.dp)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(icon) },
+                                )
+                                .padding(Spacing.xs),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(shape)
+                                    .background(icon.previewBackground)
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            ) {
+                                Image(
+                                    painter = painterResource(icon.previewForeground),
+                                    contentDescription = stringResource(icon.label),
+                                    modifier = Modifier.size(64.dp),
+                                )
+                            }
+                            Text(
+                                stringResource(icon.label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        },
+    )
 }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.data.offline.DownloadActivity
+import com.henriquesebastiao.downtify.core.data.offline.DownloadStopReason
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.OfflineProgress
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -143,5 +144,39 @@ class DownloadsScreenTest {
         }
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, back)
+    }
+
+    @Test
+    fun showsRealIdleReasonAndRetryButton() {
+        var retried = 0
+        compose.setContent {
+            DowntifyTheme {
+                DownloadsScreen(
+                    state().copy(activity = DownloadActivity.Idle, stopReason = DownloadStopReason.Failed),
+                    onKeepLiked = {},
+                    onOpen = {},
+                    onRemove = {},
+                    onRetry = { retried++ },
+                )
+            }
+        }
+        compose.onNodeWithText("Downloading 4 of 6 · some songs failed").assertExists()
+        compose.onNodeWithText("Retry").performClick()
+        assertEquals(1, retried)
+    }
+
+    @Test
+    fun showsOutOfSpaceWhenIdleDueToStorage() {
+        compose.setContent {
+            DowntifyTheme {
+                DownloadsScreen(
+                    state().copy(activity = DownloadActivity.Idle, stopReason = DownloadStopReason.OutOfSpace),
+                    onKeepLiked = {},
+                    onOpen = {},
+                    onRemove = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Downloading 4 of 6 · not enough space").assertExists()
     }
 }

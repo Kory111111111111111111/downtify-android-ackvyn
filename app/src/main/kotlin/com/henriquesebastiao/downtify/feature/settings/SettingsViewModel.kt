@@ -8,10 +8,12 @@ import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
+import com.henriquesebastiao.downtify.core.data.settings.AppIcon
 import com.henriquesebastiao.downtify.core.data.settings.CastEngine
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
+import com.henriquesebastiao.downtify.ui.common.AppIconSwitcher
 import com.henriquesebastiao.downtify.core.model.AppFont
 import com.henriquesebastiao.downtify.core.model.NormalizationLevel
 import com.henriquesebastiao.downtify.core.model.StreamFormat
@@ -105,6 +107,10 @@ class SettingsViewModel @Inject constructor(
     fun setStreamCacheMb(mb: Int) = launch { settings.setStreamCacheMb(mb) }
     fun setReadAheadMobile(enabled: Boolean) = launch { settings.setReadAheadMobile(enabled) }
     fun setCastEngine(value: CastEngine) = launch { settings.setCastEngine(value) }
+    fun setAppIcon(value: AppIcon) = launch {
+        settings.setAppIcon(value)
+        AppIconSwitcher.apply(appContext, value)
+    }
     fun setAutoCheckUpdates(enabled: Boolean) = launch {
         settings.setAutoCheckUpdates(enabled)
         if (enabled) UpdateScheduler.schedule(appContext) else UpdateScheduler.cancel(appContext)

@@ -279,6 +279,11 @@
     <string name="downloads_status_progress">%1$d / %2$d indiriliyor</string>
     <string name="downloads_status_waiting_wifi">%1$s · Wi-Fi bekleniyor</string>
     <string name="downloads_status_waiting_network">%1$s · bağlantı bekleniyor</string>
+    <string name="downloads_status_paused">%1$s · duraklatıldı</string>
+    <string name="downloads_status_out_of_space">%1$s · yeterli alan yok</string>
+    <string name="downloads_status_no_session">%1$s · oturum bekleniyor</string>
+    <string name="downloads_status_failed">%1$s · bazı şarkılar başarısız</string>
+    <string name="downloads_retry">Tekrar dene</string>
     <plurals name="downloads_status_over_limit">
         <item quantity="one">%1$d / %2$d · 1 şarkı depolama sınırına sığmıyor</item>
         <item quantity="other">%1$d / %2$d · %3$d şarkı depolama sınırına sığmıyor</item>
@@ -406,6 +411,13 @@
     <string name="settings_floating_nav_bar">Kayan gezinme çubuğu</string>
     <string name="settings_floating_nav_bar_body">Telefonda çubuk, ekranın tüm genişliğini kaplamak yerine yuvarlak bir hap şeklini alır</string>
     <string name="settings_font">Yazı tipi</string>
+    <string name="settings_app_icon">Uygulama simgesi</string>
+    <string name="settings_app_icon_body">Tüm simgeler Android tek renkli temalarını destekler. Yenilenmesi bir an sürebilir.</string>
+    <string name="settings_app_icon_classic">Klasik</string>
+    <string name="settings_app_icon_pulse">Nabız</string>
+    <string name="settings_app_icon_vinyl">Plak</string>
+    <string name="settings_app_icon_ackvyn">Ackvyn</string>
+    <string name="settings_app_icon_wavfin">WAVFin</string>
     <string name="settings_font_downtify">Klasik Downtify</string>
     <string name="settings_font_system">Sistem yazı tipi</string>
     <string name="settings_about_entry">Downtify hakkında</string>

@@ -8,10 +8,16 @@ The **ACKVYN** edition of the Android client for [Downtify](https://github.com/h
 
 ## What's New in the ACKVYN Edition
 
-- **Google Cast Playback:** Cast to Nest speakers, Nest Hub displays, and Chromecasts with signed album cover art, a rolling windowed queue built for large playlists without hitting Cast's message size limit, full logical queue restoration on disconnect, and graceful fallback on devices without Google Play Services.
+- **Google Cast & GMS-Free Native CastV2:** Cast to Nest speakers, Nest Hub displays, and Chromecasts with signed album cover art, a rolling windowed queue built for large playlists without hitting Cast's message size limit, full logical queue restoration on disconnect, and a pure-Kotlin **Native CastV2** fallback (selectable in **Settings → Playback → Cast engine**) for de-Googled / GrapheneOS phones without Google Play Services.
 - **Material 3 Expressive (M3E) Home Screen Widgets:** Three home screen widgets — redesigned **Compact (4×1)** and **Expanded (4×2)** players plus a new **2×2 Cover Art** widget — featuring a wavy/squiggly progress bar (wavy while playing, flat when paused), dynamic album-art cover theming with a softly blurred backdrop, concentric corners, a morphing circle ↔ squircle Play/Pause button, a nested transport dock, a Like/Heart toggle, and podcast 10s/30s skip controls.
+- **Selectable M3E App Icons:** Five adaptive icons (**Classic**, **Pulse**, **Vinyl**, **Ackvyn**, and **WAVFin**) in **Settings → Appearance → App icon**, all supporting Android 13+ themed monochrome styles — including Downtify's two-tone palette on **Pulse** and **Vinyl**, the official **Ackvyn** `AV` monogram, and a vector **WAVFin** shark-fin ripple mark.
+- **Resilient Offline Downloads & Android 16 Live Updates:** Offline downloads now promote to a `dataSync` foreground service with native **Android 16+ Live Update** progress notifications (status-bar pill chip and lock-screen bar), skip single failing tracks instead of stalling the whole queue, retry cleanly when a session isn't ready yet, show honest idle reasons (`paused`, `not enough space`, `waiting for sign-in`, `some songs failed`), and offer a one-tap **Retry** button in **Downloads**.
 - **In-App Updater & Release Notifications:** Dedicated **Settings → Updates** section that checks GitHub Releases for new **Downtify (Ackvyn)** builds, shows the changelog, downloads and installs signed APKs in-place, and optionally checks daily in the background with update notifications.
-- **Now Playing & Playlist Polish:** Swipe left/right on the album cover in Now Playing to skip tracks (or skip forward/back on podcasts) while keeping swipe-down collapse intact, plus instant visual updates when liking or unliking playlists.
+- **Navigation, Drawer & Library Polish:**
+  - Smooth horizontal slide + fade predictive-back transition (replacing the shrink-box animation while keeping Now Playing's swipe-down collapse intact).
+  - Swipe left/right on the album cover in Now Playing to skip tracks (or skip forward/back on podcasts), plus instant optimistic updates when liking or unliking playlists.
+  - Redesigned side drawer with live server/sync status + tap-to-sync at the top, pinned **Settings** footer, and left-edge swipe to open from any screen.
+  - Press and hold any **Library** tab pill to reorder tabs (persisted in DataStore; first tab opens by default), and preloading increased up to **5 tracks**.
 
 > [!IMPORTANT]
 > This app is actively developed and tested; integration with Downtify continues to evolve.

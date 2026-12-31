@@ -279,6 +279,11 @@
     <string name="downloads_status_progress">Letöltés: %1$d / %2$d</string>
     <string name="downloads_status_waiting_wifi">%1$s · Wi-Fire vár</string>
     <string name="downloads_status_waiting_network">%1$s · kapcsolatra vár</string>
+    <string name="downloads_status_paused">%1$s · szüneteltetve</string>
+    <string name="downloads_status_out_of_space">%1$s · nincs elég hely</string>
+    <string name="downloads_status_no_session">%1$s · várakozás bejelentkezésre</string>
+    <string name="downloads_status_failed">%1$s · néhány dal sikertelen</string>
+    <string name="downloads_retry">Újra</string>
     <plurals name="downloads_status_over_limit">
         <item quantity="one">%1$d / %2$d · 1 dal nem fér bele a tárhelykorlátba</item>
         <item quantity="other">%1$d / %2$d · %3$d dal nem fér bele a tárhelykorlátba</item>
@@ -406,6 +411,13 @@
     <string name="settings_floating_nav_bar">Lebegő navigációs sáv</string>
     <string name="settings_floating_nav_bar_body">Telefonon a sáv lekerekített kapszula a képernyő teljes szélessége helyett</string>
     <string name="settings_font">Betűtípus</string>
+    <string name="settings_app_icon">Alkalmazásikon</string>
+    <string name="settings_app_icon_body">Minden ikon támogatja az Android monokróm témáit. A frissítés eltarthat egy pillanatig.</string>
+    <string name="settings_app_icon_classic">Klasszikus</string>
+    <string name="settings_app_icon_pulse">Pulzus</string>
+    <string name="settings_app_icon_vinyl">Bakelit</string>
+    <string name="settings_app_icon_ackvyn">Ackvyn</string>
+    <string name="settings_app_icon_wavfin">WAVFin</string>
     <string name="settings_font_downtify">Klasszikus Downtify</string>
     <string name="settings_font_system">Rendszer betűtípusa</string>
     <string name="settings_about_entry">A Downtifyról</string>

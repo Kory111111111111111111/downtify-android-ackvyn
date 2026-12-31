@@ -88,6 +88,8 @@ data class DownloadProgress(val trackId: String, val bytes: Long, val total: Lon
 
 enum class DownloadActivity { Idle, Downloading, WaitingForNetwork }
 
+enum class DownloadStopReason { None, OutOfSpace, NoSession, Failed }
+
 sealed interface OfflineLocationChange {
     data object Idle : OfflineLocationChange
     data object Moving : OfflineLocationChange
@@ -132,6 +134,8 @@ class OfflineRepository @Inject constructor(
 
     private val mutableProgress = MutableStateFlow<DownloadProgress?>(null)
     val progress: StateFlow<DownloadProgress?> = mutableProgress.asStateFlow()
+    private val mutableStopReason = MutableStateFlow(DownloadStopReason.None)
+    val stopReason: StateFlow<DownloadStopReason> = mutableStopReason.asStateFlow()
     private val mutableLocationChange = MutableStateFlow<OfflineLocationChange>(OfflineLocationChange.Idle)
     val locationChange: StateFlow<OfflineLocationChange> = mutableLocationChange.asStateFlow()
 
@@ -247,7 +251,7 @@ class OfflineRepository @Inject constructor(
     internal suspend fun downloadNext(handled: Set<String>): Step {
         val plan = state.filterNotNull().first().plan
         val track = plan.toDownload.firstOrNull { it.id !in handled } ?: return Step.Done
-        val session = sessions.current ?: return Step.Done
+        val session = sessions.current ?: return Step.NoSession
         if (storage.freeBytes() < track.size + FREE_SPACE_MARGIN) return Step.OutOfSpace
         val part = storage.part(track.id)
         val url = ServerUrls.stream(session.baseUrl, track.id, StreamQuality.Original)
@@ -274,15 +278,30 @@ class OfflineRepository @Inject constructor(
 
             is TrackDownloader.Result.Failed -> {
                 Log.w(TAG, "Download of ${track.id} failed (${result.status})", result.cause)
-                Step.Retry
+                Step.Failed(track.id)
             }
         }
     }
 
+    internal fun setStopReason(reason: DownloadStopReason) {
+        mutableStopReason.value = reason
+    }
+
+    fun retryDownloads() {
+        val current = state.value ?: return
+        val ids = current.plan.toDownload.mapTo(mutableSetOf()) { it.id }
+        if (ids.isEmpty()) {
+            mutableStopReason.value = DownloadStopReason.None
+            return
+        }
+        schedule(ids, current.wifiOnly, force = true)
+    }
+
     internal sealed interface Step {
         data class Handled(val trackId: String) : Step
+        data class Failed(val trackId: String) : Step
         data object Done : Step
-        data object Retry : Step
+        data object NoSession : Step
         data object OutOfSpace : Step
     }
 
@@ -363,16 +382,18 @@ class OfflineRepository @Inject constructor(
         storage.syncPlaylists(playlists)
     }
 
-    private fun schedule(ids: Set<String>, wifiOnly: Boolean) {
+    private fun schedule(ids: Set<String>, wifiOnly: Boolean, force: Boolean = false) {
         if (ids.isEmpty()) {
             scheduledIds = emptySet()
+            mutableStopReason.value = DownloadStopReason.None
             return
         }
         val policy = when {
-            wifiOnly != scheduledWifiOnly -> ExistingWorkPolicy.REPLACE
+            force || wifiOnly != scheduledWifiOnly -> ExistingWorkPolicy.REPLACE
             !scheduledIds.containsAll(ids) -> ExistingWorkPolicy.APPEND_OR_REPLACE
             else -> return
         }
+        mutableStopReason.value = DownloadStopReason.None
         scheduledIds = ids
         scheduledWifiOnly = wifiOnly
         val constraints = Constraints.Builder()

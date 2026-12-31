@@ -279,6 +279,11 @@
     <string name="downloads_status_progress">Изтегляне на %1$d от %2$d</string>
     <string name="downloads_status_waiting_wifi">%1$s · изчаква Wi-Fi</string>
     <string name="downloads_status_waiting_network">%1$s · изчаква връзка</string>
+    <string name="downloads_status_paused">%1$s · на пауза</string>
+    <string name="downloads_status_out_of_space">%1$s · няма достатъчно място</string>
+    <string name="downloads_status_no_session">%1$s · изчакване на вход</string>
+    <string name="downloads_status_failed">%1$s · някои песни не успяха</string>
+    <string name="downloads_retry">Опитай отново</string>
     <plurals name="downloads_status_over_limit">
         <item quantity="one">%1$d от %2$d · 1 песен не се побира в лимита на хранилището</item>
         <item quantity="other">%1$d от %2$d · %3$d песни не се побират в лимита на хранилището</item>
@@ -406,6 +411,13 @@
     <string name="settings_floating_nav_bar">Плаваща лента за навигация</string>
     <string name="settings_floating_nav_bar_body">На телефона лентата е заоблена капсула, вместо да заема цялата ширина на екрана</string>
     <string name="settings_font">Шрифт</string>
+    <string name="settings_app_icon">Икона на приложението</string>
+    <string name="settings_app_icon_body">Всички икони поддържат монохромните теми на Android. Може да отнеме миг за обновяване.</string>
+    <string name="settings_app_icon_classic">Класическа</string>
+    <string name="settings_app_icon_pulse">Пулс</string>
+    <string name="settings_app_icon_vinyl">Винил</string>
+    <string name="settings_app_icon_ackvyn">Ackvyn</string>
+    <string name="settings_app_icon_wavfin">WAVFin</string>
     <string name="settings_font_downtify">Класически Downtify</string>
     <string name="settings_font_system">Системен шрифт</string>
     <string name="settings_about_entry">Относно Downtify</string>

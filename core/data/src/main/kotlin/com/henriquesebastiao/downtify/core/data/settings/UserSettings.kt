@@ -11,6 +11,9 @@ enum class ThemeMode { System, Dark, Light }
 /** Which Cast engine to use: Auto uses GMS Cast when available and falls back to Native CastV2. */
 enum class CastEngine { Auto, Native }
 
+/** Selectable adaptive/themed launcher icon style (all support Android 13+ Material You monochrome). */
+enum class AppIcon { Classic, Pulse, Vinyl, Ackvyn, Wavfin }
+
 enum class LibraryLayout { Grid, List }
 
 enum class LibrarySort {
@@ -53,6 +56,8 @@ data class UserSettings(
     val castEngine: CastEngine = CastEngine.Auto,
     /** Custom order of Library tabs (names of LibraryTab entries). */
     val libraryTabOrder: List<String> = DEFAULT_LIBRARY_TAB_ORDER,
+    /** Selected M3E launcher icon style. */
+    val appIcon: AppIcon = AppIcon.Classic,
 ) {
     companion object {
         const val DEFAULT_OFFLINE_LIMIT = 8_000_000_000L

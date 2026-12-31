@@ -280,6 +280,11 @@
     <string name="downloads_status_progress">Downloading %1$d of %2$d</string>
     <string name="downloads_status_waiting_wifi">%1$s · waiting for Wi-Fi</string>
     <string name="downloads_status_waiting_network">%1$s · waiting for a connection</string>
+    <string name="downloads_status_paused">%1$s · paused</string>
+    <string name="downloads_status_out_of_space">%1$s · not enough space</string>
+    <string name="downloads_status_no_session">%1$s · waiting for sign-in</string>
+    <string name="downloads_status_failed">%1$s · some songs failed</string>
+    <string name="downloads_retry">Retry</string>
     <plurals name="downloads_status_over_limit">
         <item quantity="one">%1$d of %2$d · 1 song doesn\'t fit the storage limit</item>
         <item quantity="other">%1$d of %2$d · %3$d songs don\'t fit the storage limit</item>
@@ -409,6 +414,13 @@
     <string name="settings_floating_nav_bar">Floating navigation bar</string>
     <string name="settings_floating_nav_bar_body">On phones, the bar is a rounded pill instead of spanning the screen</string>
     <string name="settings_font">Font</string>
+    <string name="settings_app_icon">App icon</string>
+    <string name="settings_app_icon_body">All icons support Android themed monochrome styles. Your launcher may take a moment to refresh.</string>
+    <string name="settings_app_icon_classic">Classic</string>
+    <string name="settings_app_icon_pulse">Pulse</string>
+    <string name="settings_app_icon_vinyl">Vinyl</string>
+    <string name="settings_app_icon_ackvyn">Ackvyn</string>
+    <string name="settings_app_icon_wavfin">WAVFin</string>
     <string name="settings_font_downtify">Downtify classic</string>
     <string name="settings_font_system">System font</string>
     <string name="settings_font_google_sans_flex" translatable="false">Google Sans Flex</string>

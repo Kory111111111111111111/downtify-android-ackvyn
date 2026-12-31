@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_notification_channel">Offline downloads</string>
+    <string name="offline_notification_title">Downloading music</string>
+    <string name="offline_notification_progress">%1$d of %2$d songs</string>
+</resources>

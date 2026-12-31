@@ -27,6 +27,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.WavyProgressIndicatorDefaults
@@ -59,6 +60,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.offline.DownloadActivity
+import com.henriquesebastiao.downtify.core.data.offline.DownloadStopReason
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
 import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
@@ -101,6 +103,7 @@ fun DownloadsRoute(
         onKeepLiked = viewModel::setKeepLiked,
         onOpen = onOpen,
         onRemove = viewModel::remove,
+        onRetry = viewModel::retry,
         onTab = viewModel::selectTab,
         onBack = onBack,
         modifier = modifier,
@@ -119,6 +122,7 @@ fun DownloadsScreen(
     onOpen: (DownloadItem) -> Unit,
     onRemove: (DownloadItem) -> Unit,
     modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {},
     onTab: (DownloadsTab) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
@@ -175,7 +179,19 @@ fun DownloadsScreen(
                     )
                 }
             } else {
-                item(key = "header") { SectionTitle(stringResource(R.string.downloads_on_phone)) }
+                val showRetry = state.activity == DownloadActivity.Idle &&
+                    collections.any { it.progress.total > 0 && !it.progress.isComplete && it.progress.overLimit == 0 }
+                item(key = "header") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(end = Spacing.screen),
+                    ) {
+                        Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.downloads_on_phone)) }
+                        if (showRetry) {
+                            TextButton(onClick = onRetry) { Text(stringResource(R.string.downloads_retry)) }
+                        }
+                    }
+                }
                 items(collections, key = { "${it.type}:${it.refId}" }) { item ->
                     DownloadRow(item, state, onOpen = { onOpen(item) }, onRemove = { onRemove(item) })
                 }
@@ -508,13 +524,23 @@ private fun statusText(item: DownloadItem, state: DownloadsUiState): String {
             when (state.activity) {
                 DownloadActivity.Downloading -> progress
 
-                else -> {
+                DownloadActivity.WaitingForNetwork -> {
                     val waiting = if (state.wifiOnly) {
                         R.string.downloads_status_waiting_wifi
                     } else {
                         R.string.downloads_status_waiting_network
                     }
                     stringResource(waiting, progress)
+                }
+
+                DownloadActivity.Idle -> {
+                    val paused = when (state.stopReason) {
+                        DownloadStopReason.OutOfSpace -> R.string.downloads_status_out_of_space
+                        DownloadStopReason.NoSession -> R.string.downloads_status_no_session
+                        DownloadStopReason.Failed -> R.string.downloads_status_failed
+                        DownloadStopReason.None -> R.string.downloads_status_paused
+                    }
+                    stringResource(paused, progress)
                 }
             }
         }

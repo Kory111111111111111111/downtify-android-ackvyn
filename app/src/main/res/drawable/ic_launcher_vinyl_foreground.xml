@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Flat two-tone Downtify vinyl disc: brand_green on brand_shield -->
+    <path
+        android:fillColor="@color/brand_green"
+        android:pathData="M54,28 A26,26 0,1 1,53.99 28 Z" />
+    <!-- Subtle inner groove ring cutouts -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="@color/brand_shield"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M37,42 A21,21 0,0 1,58 33.4 M71,66 A21,21 0,0 1,50 74.6" />
+    <!-- Center hole / label cutout -->
+    <path
+        android:fillColor="@color/brand_shield"
+        android:pathData="M54,44.5 A9.5,9.5 0,1 1,53.99 44.5 Z" />
+    <!-- Crisp green play triangle inside the center -->
+    <path
+        android:fillColor="@color/brand_green"
+        android:pathData="M51.5,49.5 L59,54 L51.5,58.5 Z" />
+</vector>
