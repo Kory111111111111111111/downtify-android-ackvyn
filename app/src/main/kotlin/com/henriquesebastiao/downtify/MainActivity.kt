@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
                 floatingNavBar = settings?.floatingNavBar ?: false,
             ) {
                 val swipePrefs = TrackSwipePrefs(
+                    enabled = settings?.swipeGesturesEnabled ?: true,
                     right = settings?.swipeRightAction ?: TrackSwipeAction.AddToQueue,
                     left = settings?.swipeLeftAction ?: TrackSwipeAction.ToggleLike,
                 )

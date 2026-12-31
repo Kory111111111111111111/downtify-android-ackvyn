@@ -265,8 +265,8 @@ fun TrackItem(
         )
     }
     val swipePrefs = LocalTrackSwipeActions.current
-    val startToEnd = resolveSwipeSpec(swipePrefs.right, track, isLiked, actions)
-    val endToStart = resolveSwipeSpec(swipePrefs.left, track, isLiked, actions)
+    val startToEnd = if (swipePrefs.enabled) resolveSwipeSpec(swipePrefs.right, track, isLiked, actions) else null
+    val endToStart = if (swipePrefs.enabled) resolveSwipeSpec(swipePrefs.left, track, isLiked, actions) else null
     if (startToEnd != null || endToStart != null) {
         SwipeableTrackRow(
             startToEnd = startToEnd,
@@ -281,6 +281,7 @@ fun TrackItem(
 
 /** User-configured left/right swipe actions for track rows. */
 data class TrackSwipePrefs(
+    val enabled: Boolean = true,
     val right: TrackSwipeAction = TrackSwipeAction.AddToQueue,
     val left: TrackSwipeAction = TrackSwipeAction.ToggleLike,
 )

@@ -37,8 +37,8 @@ import kotlinx.coroutines.launch
  */
 sealed interface ConnectStep {
     data object Address : ConnectStep
-    data class SignIn(val baseUrl: String, val info: ServerInfo) : ConnectStep
-    data class Pair(val baseUrl: String, val info: ServerInfo) : ConnectStep
+    data class SignIn(val baseUrl: String, val info: ServerInfo, val oidcEnabled: Boolean = false) : ConnectStep
+    data class Pair(val baseUrl: String, val info: ServerInfo, val oidcEnabled: Boolean = false) : ConnectStep
 }
 
 sealed interface ConnectError {
@@ -165,10 +165,12 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
                 is ServerProbe.Result.Found -> {
                     code = ""
                     password = ""
-                    val next = if (result.info.capabilities.passwordSignIn) {
-                        ConnectStep.SignIn(result.baseUrl, result.info)
+                    val auth = server.authCapabilities(result.baseUrl)
+                    val canUsePassword = result.info.capabilities.passwordSignIn && auth.localLoginEnabled
+                    val next = if (canUsePassword) {
+                        ConnectStep.SignIn(result.baseUrl, result.info, auth.oidcEnabled)
                     } else {
-                        ConnectStep.Pair(result.baseUrl, result.info)
+                        ConnectStep.Pair(result.baseUrl, result.info, auth.oidcEnabled)
                     }
                     form.update { it.copy(busy = false, step = next) }
                     return@launch
@@ -218,14 +220,14 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         val step = form.value.step as? ConnectStep.SignIn ?: return
         code = ""
         // The server limits wrong passwords and wrong codes apart: a wait for one isn't one for the other.
-        form.update { it.copy(step = ConnectStep.Pair(step.baseUrl, step.info), error = null) }
+        form.update { it.copy(step = ConnectStep.Pair(step.baseUrl, step.info, step.oidcEnabled), error = null) }
     }
 
     /** From the pairing code back to the password, when the server takes one. */
     fun usePassword() {
         val step = form.value.step as? ConnectStep.Pair ?: return
         if (!step.info.capabilities.passwordSignIn) return
-        form.update { it.copy(step = ConnectStep.SignIn(step.baseUrl, step.info), error = null) }
+        form.update { it.copy(step = ConnectStep.SignIn(step.baseUrl, step.info, step.oidcEnabled), error = null) }
     }
 
     fun backToAddress() {

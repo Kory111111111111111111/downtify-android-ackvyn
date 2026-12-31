@@ -86,6 +86,8 @@ import com.henriquesebastiao.downtify.feature.monitor.MonitorRoute
 import com.henriquesebastiao.downtify.feature.home.HomeRoute
 import com.henriquesebastiao.downtify.feature.library.LibraryNavigation
 import com.henriquesebastiao.downtify.feature.library.LibraryRoute
+import com.henriquesebastiao.downtify.feature.library.LibraryTab
+import com.henriquesebastiao.downtify.feature.library.LibraryTabRequest
 import com.henriquesebastiao.downtify.feature.player.ExpandingPlayer
 import com.henriquesebastiao.downtify.feature.player.LyricsScreen
 import com.henriquesebastiao.downtify.feature.player.MiniPlayer
@@ -359,7 +361,10 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
                 onOpenSettings = { navController.navigate(SettingsDestination) },
                 onOpenRecent = { navController.navigate(routeFor(it)) },
                 onOpenAlbum = toAlbum,
-                onSeeAll = { navController.navigateTopLevel(TopLevelDestination.Library) },
+                onSeeAll = {
+                    LibraryTabRequest.pending.value = LibraryTab.Songs
+                    navController.navigateTopLevel(TopLevelDestination.Library)
+                },
                 onOpenDiscover = { navController.navigate(DiscoverDestination) },
                 onOpenPodcasts = { navController.navigate(PodcastsDestination) },
                 onOpenSimilar = { navController.navigate(SimilarRoute()) },

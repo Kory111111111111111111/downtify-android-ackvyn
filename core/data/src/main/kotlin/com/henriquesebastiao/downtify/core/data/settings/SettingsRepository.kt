@@ -49,6 +49,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             castEngine = enumOr(prefs[CAST_ENGINE], defaults.castEngine),
             libraryTabOrder = normalizeTabOrder(prefs[LIBRARY_TAB_ORDER]),
             appIcon = enumOr(prefs[APP_ICON], defaults.appIcon),
+            swipeGesturesEnabled = prefs[SWIPE_GESTURES_ENABLED] ?: defaults.swipeGesturesEnabled,
             swipeRightAction = enumOr(prefs[SWIPE_RIGHT_ACTION], defaults.swipeRightAction),
             swipeLeftAction = enumOr(prefs[SWIPE_LEFT_ACTION], defaults.swipeLeftAction),
         )
@@ -144,6 +145,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[APP_ICON] = value.name }
     }
 
+    suspend fun setSwipeGesturesEnabled(enabled: Boolean) {
+        store.edit { it[SWIPE_GESTURES_ENABLED] = enabled }
+    }
+
     suspend fun setSwipeRightAction(value: TrackSwipeAction) {
         store.edit { it[SWIPE_RIGHT_ACTION] = value.name }
     }
@@ -199,6 +204,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val CAST_ENGINE = stringPreferencesKey("cast_engine")
         val LIBRARY_TAB_ORDER = stringPreferencesKey("library_tab_order")
         val APP_ICON = stringPreferencesKey("app_icon")
+        val SWIPE_GESTURES_ENABLED = booleanPreferencesKey("swipe_gestures_enabled")
         val SWIPE_RIGHT_ACTION = stringPreferencesKey("swipe_right_action")
         val SWIPE_LEFT_ACTION = stringPreferencesKey("swipe_left_action")
     }

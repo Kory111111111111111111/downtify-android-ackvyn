@@ -635,4 +635,8 @@
     <string name="similar_added_to_playlist">Added to %1$s</string>
     <string name="similar_playlist_edit_failed">Could not add to playlist. Only manual Downtify playlists can be edited.</string>
     <string name="search_link_monitor">Monitor this playlist</string>
+    <string name="connect_sso_button">Sign in with SSO</string>
+    <string name="connect_sso_hint">Opens your server\'s SSO sign-in page in the browser. After signing in, open Settings › Apps on the web page to get a pairing code or tap the pair link.</string>
+    <string name="settings_swipe_gestures">Swipe gestures</string>
+    <string name="settings_swipe_gestures_body">Swipe rows left or right to run quick actions or remove from queue</string>
 </resources>

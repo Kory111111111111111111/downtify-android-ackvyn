@@ -112,6 +112,7 @@ class SettingsViewModel @Inject constructor(
         settings.setAppIcon(value)
         AppIconSwitcher.apply(appContext, value)
     }
+    fun setSwipeGesturesEnabled(enabled: Boolean) = launch { settings.setSwipeGesturesEnabled(enabled) }
     fun setSwipeRightAction(value: TrackSwipeAction) = launch { settings.setSwipeRightAction(value) }
     fun setSwipeLeftAction(value: TrackSwipeAction) = launch { settings.setSwipeLeftAction(value) }
     fun setAutoCheckUpdates(enabled: Boolean) = launch {

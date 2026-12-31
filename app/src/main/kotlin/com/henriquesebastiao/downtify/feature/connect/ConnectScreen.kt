@@ -186,6 +186,7 @@ fun ConnectRoute(
             )
         },
         onClearClientCertificate = { viewModel.onClientCertificateChange(null) },
+        onOpenSso = { baseUrl -> openSso(context, baseUrl) },
         modifier = modifier,
     )
 }
@@ -217,6 +218,7 @@ fun ConnectScreen(
     localNetworkDenied: Boolean = false,
     onSelectClientCertificate: () -> Unit = {},
     onClearClientCertificate: () -> Unit = {},
+    onOpenSso: (String) -> Unit = {},
 ) {
     val step = state.step
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -260,6 +262,7 @@ fun ConnectScreen(
                                 onSignIn,
                                 onUsePairingCode,
                                 onBackToAddress,
+                                onOpenSso = { onOpenSso(step.baseUrl) },
                             )
 
                         is ConnectStep.Pair ->
@@ -272,6 +275,7 @@ fun ConnectScreen(
                                 onBackToAddress,
                                 onScan,
                                 permissionDenied,
+                                onOpenSso = { onOpenSso(step.baseUrl) },
                             )
                     }
                 }
@@ -460,6 +464,7 @@ private fun SignInStep(
     onSignIn: () -> Unit,
     onUsePairingCode: () -> Unit,
     onBack: () -> Unit,
+    onOpenSso: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     val typing = WindowInsets.isImeVisible
@@ -533,6 +538,9 @@ private fun SignInStep(
             )
             // The other ways stay out of the keyboard's way while the form is being filled in.
             if (!typing) {
+                if (step.oidcEnabled) {
+                    ScanButton(stringResource(R.string.connect_sso_button), onOpenSso, state.busy)
+                }
                 ScanButton(stringResource(R.string.sign_in_use_code), onUsePairingCode, state.busy)
                 TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.pair_other_server))
@@ -554,6 +562,7 @@ private fun PairStep(
     onBackToAddress: () -> Unit,
     onScan: () -> Unit,
     permissionDenied: Boolean,
+    onOpenSso: () -> Unit = {},
 ) {
     val canUsePassword = step.info.capabilities.passwordSignIn
     BackHandler(onBack = if (canUsePassword) onUsePassword else onBackToAddress)
@@ -599,6 +608,10 @@ private fun PairStep(
                 modifier = Modifier.fillMaxWidth(),
             )
             if (!typing) {
+                if (step.oidcEnabled) {
+                    ScanButton(stringResource(R.string.connect_sso_button), onOpenSso, state.busy)
+                    Notice(stringResource(R.string.connect_sso_hint), DowntifyIcons.Info)
+                }
                 ScanButton(stringResource(R.string.pair_scan), onScan, state.busy)
                 if (permissionDenied) Notice(stringResource(R.string.scan_permission_denied), DowntifyIcons.Warning)
                 // Two text buttons, one under the other: their 48 dp touch targets are the gap.
@@ -951,7 +964,7 @@ private fun ClientCertificateOption(
             if (isSelected) {
                 IconButton(
                     onClick = onClear,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         painter = painterResource(DowntifyIcons.Close),
@@ -970,4 +983,13 @@ private fun ClientCertificateOption(
             }
         }
     }
+}
+
+private fun openSso(context: android.content.Context, baseUrl: String) {
+    val clean = baseUrl.trimEnd('/')
+    if (!clean.startsWith("http://") && !clean.startsWith("https://")) return
+    val uri = android.net.Uri.parse("$clean/api/auth/oidc")
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
 }

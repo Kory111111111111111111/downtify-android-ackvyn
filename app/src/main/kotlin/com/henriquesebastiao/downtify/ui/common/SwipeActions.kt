@@ -64,7 +64,9 @@ fun SwipeableTrackRow(
         Row(modifier = modifier, content = content)
         return
     }
-    val state = rememberSwipeToDismissBoxState()
+    val state = rememberSwipeToDismissBoxState(
+        positionalThreshold = { totalDistance -> totalDistance * SWIPE_THRESHOLD_FRACTION },
+    )
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var lockedDirection by remember { mutableStateOf(SwipeToDismissBoxValue.Settled) }
@@ -194,16 +196,23 @@ fun SwipeToRemove(
 ) {
     SwipeableTrackRow(
         startToEnd = null,
-        endToStart = SwipeSpec(
-            icon = DowntifyIcons.Delete,
-            label = stringResource(R.string.player_queue_remove),
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-            onSwiped = onRemove,
-            resetAfter = false,
-        ),
+        endToStart = if (LocalTrackSwipeActions.current.enabled) {
+            SwipeSpec(
+                icon = DowntifyIcons.Delete,
+                label = stringResource(R.string.player_queue_remove),
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                onSwiped = onRemove,
+                resetAfter = false,
+            )
+        } else {
+            null
+        },
         shape = shape,
         modifier = modifier,
         content = content,
     )
 }
+
+// Require a deliberate 40% horizontal drag so diagonal vertical scrolling doesn't trigger swipes.
+private const val SWIPE_THRESHOLD_FRACTION = 0.4f

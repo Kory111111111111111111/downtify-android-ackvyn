@@ -34,6 +34,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
+/** Auth methods reported by `GET /api/auth/status` for an unpaired server. */
+data class AuthCapabilities(val oidcEnabled: Boolean = false, val localLoginEnabled: Boolean = true)
+
 /** How the paired server is doing, for the Settings card and Home's status line. */
 enum class ConnectionState {
     /** Not checked yet this launch. */
@@ -86,6 +89,16 @@ class ServerRepository @Inject constructor(
     suspend fun probe(input: String): ServerProbe.Result = probe.probe(input)
 
     suspend fun check(baseUrl: String): ServerProbe.Result = probe.check(baseUrl)
+
+    /** Reads available sign-in methods from `GET /api/auth/status` (fail-soft for older servers). */
+    suspend fun authCapabilities(baseUrl: String): AuthCapabilities = try {
+        val status = apis.create(baseUrl).authStatus()
+        AuthCapabilities(oidcEnabled = status.oidcEnabled, localLoginEnabled = status.localLoginEnabled)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        AuthCapabilities()
+    }
 
     /** Signs in to the server at [baseUrl] (already checked: [info]) with the account's password. */
     suspend fun signIn(baseUrl: String, info: ServerInfo, username: String, password: String): PairingClient.Result =

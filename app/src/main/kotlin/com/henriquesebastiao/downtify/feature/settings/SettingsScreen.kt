@@ -156,6 +156,7 @@ fun SettingsRoute(
             onFont = viewModel::setFont,
             onFloatingNavBar = viewModel::setFloatingNavBar,
             onAppIcon = viewModel::setAppIcon,
+            onSwipeGesturesEnabled = viewModel::setSwipeGesturesEnabled,
             onSwipeRightAction = viewModel::setSwipeRightAction,
             onSwipeLeftAction = viewModel::setSwipeLeftAction,
             onOpenAbout = onOpenAbout,
@@ -223,6 +224,7 @@ data class SettingsActions(
     val onAutoCheckUpdates: (Boolean) -> Unit = {},
     val onCastEngine: (CastEngine) -> Unit = {},
     val onAppIcon: (AppIcon) -> Unit = {},
+    val onSwipeGesturesEnabled: (Boolean) -> Unit = {},
     val onSwipeRightAction: (TrackSwipeAction) -> Unit = {},
     val onSwipeLeftAction: (TrackSwipeAction) -> Unit = {},
 )
@@ -816,10 +818,19 @@ private fun appearanceRows(
     )
     add(
         GroupedRow(
+            title = stringResource(R.string.settings_swipe_gestures),
+            summary = stringResource(R.string.settings_swipe_gestures_body),
+            icon = DowntifyIcons.AddToQueue,
+            action = RowAction.Toggle(state.settings.swipeGesturesEnabled, actions.onSwipeGesturesEnabled),
+        ),
+    )
+    add(
+        GroupedRow(
             title = stringResource(R.string.settings_swipe_right),
             summary = stringResource(state.settings.swipeRightAction.label),
             icon = DowntifyIcons.AddToQueue,
             action = RowAction.Click({ open(SettingsDialog.SwipeRight) }),
+            enabled = state.settings.swipeGesturesEnabled,
         ),
     )
     add(
@@ -828,6 +839,7 @@ private fun appearanceRows(
             summary = stringResource(state.settings.swipeLeftAction.label),
             icon = DowntifyIcons.Favorite,
             action = RowAction.Click({ open(SettingsDialog.SwipeLeft) }),
+            enabled = state.settings.swipeGesturesEnabled,
         ),
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

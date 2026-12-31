@@ -51,10 +51,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -111,6 +113,11 @@ data class LibraryNavigation(
     val onSimilar: (artist: String, title: String) -> Unit = { _, _ -> },
 )
 
+/** One-shot request to open Library on a specific tab (e.g. Home's "Recently added → See all"). */
+object LibraryTabRequest {
+    val pending = MutableStateFlow<LibraryTab?>(null)
+}
+
 @Composable
 fun LibraryRoute(
     navigation: LibraryNavigation,
@@ -118,6 +125,13 @@ fun LibraryRoute(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val requestedTab = LibraryTabRequest.pending.collectAsStateWithLifecycle().value
+    LaunchedEffect(requestedTab) {
+        if (requestedTab != null) {
+            viewModel.selectTab(requestedTab)
+            LibraryTabRequest.pending.value = null
+        }
+    }
     LibraryScreen(
         state = state,
         navigation = navigation,

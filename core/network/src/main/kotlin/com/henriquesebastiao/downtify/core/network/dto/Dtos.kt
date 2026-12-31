@@ -155,6 +155,8 @@ data class PairedServerDto(@SerialName("server_id") val serverId: String = "", v
 @Serializable
 data class AuthStatusDto(
     @SerialName("require_sign_in") val requireSignIn: Boolean = false,
+    @SerialName("local_login_enabled") val localLoginEnabled: Boolean = true,
+    @SerialName("oidc_enabled") val oidcEnabled: Boolean = false,
     @SerialName("signed_in") val signedIn: Boolean = false,
     val via: String? = null,
     val device: DeviceDto? = null,

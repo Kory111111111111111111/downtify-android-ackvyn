@@ -61,6 +61,8 @@ data class UserSettings(
     val libraryTabOrder: List<String> = DEFAULT_LIBRARY_TAB_ORDER,
     /** Selected M3E launcher icon style. */
     val appIcon: AppIcon = AppIcon.Classic,
+    /** Master switch for horizontal swipe gestures on track rows and the queue. */
+    val swipeGesturesEnabled: Boolean = true,
     /** Action triggered when swiping a track row right (start-to-end). */
     val swipeRightAction: TrackSwipeAction = TrackSwipeAction.AddToQueue,
     /** Action triggered when swiping a track row left (end-to-start). */
