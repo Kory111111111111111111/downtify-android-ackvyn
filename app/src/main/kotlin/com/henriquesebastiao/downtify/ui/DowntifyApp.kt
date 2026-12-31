@@ -207,14 +207,9 @@ private fun MainShell() {
     }
     val adaptiveLayout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val phone = adaptiveLayout in PhoneBars
-    // An artist, an album or a playlist takes the phone's whole height: no bar, only the mini player.
-    val onDetail = destination?.hasRoute<AlbumRoute>() == true ||
-        destination?.hasRoute<PlaylistRoute>() == true ||
-        destination?.hasRoute<LikedRoute>() == true ||
-        destination?.hasRoute<ArtistDestination>() == true
-    // On a phone the bar floats as a pill unless the user picked the full-width one; the rail stays.
-    val floatingBar = !onSettings && !onDetail && LocalFloatingNavBar.current && phone
-    val noBar = onSettings || floatingBar || (onDetail && phone)
+    // Keep the bottom navigation bar visible on playlists, albums, liked songs, and artists too.
+    val floatingBar = !onSettings && LocalFloatingNavBar.current && phone
+    val noBar = onSettings || floatingBar
     val miniPlayer = hasMedia && !onSettings
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.

@@ -58,7 +58,12 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -1080,8 +1085,13 @@ private fun UpdateAvailableDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                val rawNotes = release.releaseNotes.ifBlank { stringResource(R.string.settings_update_no_notes) }
                 Text(
-                    release.releaseNotes.ifBlank { stringResource(R.string.settings_update_no_notes) },
+                    renderMarkdownNotes(
+                        raw = rawNotes,
+                        codeBackground = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        headingColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -1117,6 +1127,90 @@ private fun SettingsPreview() {
             ),
             actions = SettingsActions(),
         )
+    }
+}
+
+/** Lightweight, dependency-free Markdown renderer for GitHub Release patch notes. */
+private fun renderMarkdownNotes(
+    raw: String,
+    codeBackground: Color,
+    headingColor: Color,
+): AnnotatedString = buildAnnotatedString {
+    val lines = raw.replace("\r\n", "\n").trimEnd().split('\n')
+    lines.forEachIndexed { index, rawLine ->
+        val trimmed = rawLine.trimStart()
+        val indentLevel = (rawLine.length - trimmed.length) / 2
+        when {
+            trimmed.startsWith("### ") -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = headingColor)) {
+                    appendInlineMarkdown(trimmed.removePrefix("### ").trim(), codeBackground)
+                }
+            }
+            trimmed.startsWith("## ") -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = headingColor)) {
+                    appendInlineMarkdown(trimmed.removePrefix("## ").trim(), codeBackground)
+                }
+            }
+            trimmed.startsWith("# ") -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = headingColor)) {
+                    appendInlineMarkdown(trimmed.removePrefix("# ").trim(), codeBackground)
+                }
+            }
+            trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
+                val prefix = "  ".repeat(indentLevel.coerceAtMost(3)) + "• "
+                append(prefix)
+                appendInlineMarkdown(trimmed.drop(2).trim(), codeBackground)
+            }
+            else -> appendInlineMarkdown(rawLine, codeBackground)
+        }
+        if (index < lines.lastIndex) append('\n')
+    }
+}
+
+private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, codeBackground: Color) {
+    var i = 0
+    while (i < text.length) {
+        when {
+            text.startsWith("**", i) -> {
+                val end = text.indexOf("**", i + 2)
+                if (end > i + 2) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append(text.substring(i + 2, end))
+                    }
+                    i = end + 2
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+            text[i] == '`' -> {
+                val end = text.indexOf('`', i + 1)
+                if (end > i + 1) {
+                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)) {
+                        append(text.substring(i + 1, end))
+                    }
+                    i = end + 1
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+            text[i] == '[' -> {
+                val labelEnd = text.indexOf("](", i + 1)
+                val urlEnd = if (labelEnd > i) text.indexOf(')', labelEnd + 2) else -1
+                if (labelEnd > i && urlEnd > labelEnd) {
+                    append(text.substring(i + 1, labelEnd))
+                    i = urlEnd + 1
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+            else -> {
+                append(text[i])
+                i++
+            }
+        }
     }
 }
 

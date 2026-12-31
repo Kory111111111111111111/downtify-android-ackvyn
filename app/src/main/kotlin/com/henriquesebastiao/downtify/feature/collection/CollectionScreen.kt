@@ -161,16 +161,6 @@ fun CollectionScreen(
                 val scheme = MaterialTheme.colorScheme
                 TopAppBar(
                     title = {},
-                    navigationIcon = {
-                        CircleButton(
-                            DowntifyIcons.Back,
-                            stringResource(R.string.action_back),
-                            onBack,
-                            Modifier.padding(start = Spacing.xs),
-                            containerColor = scheme.onPrimaryContainer.copy(alpha = TINT_ALPHA),
-                            contentColor = scheme.onPrimaryContainer,
-                        )
-                    },
                     actions = {
                         state.playlist?.takeIf { it.favoriteSupported }?.let { playlist ->
                             FavoriteButton(playlist.favorite, onClick = onToggleFavorite)

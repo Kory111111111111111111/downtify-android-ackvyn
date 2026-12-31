@@ -538,7 +538,7 @@ private fun SignInStep(
             )
             // The other ways stay out of the keyboard's way while the form is being filled in.
             if (!typing) {
-                if (step.oidcEnabled) {
+                if (SSO_FLOW_SUPPORTED && step.oidcEnabled) {
                     ScanButton(stringResource(R.string.connect_sso_button), onOpenSso, state.busy)
                 }
                 ScanButton(stringResource(R.string.sign_in_use_code), onUsePairingCode, state.busy)
@@ -608,7 +608,7 @@ private fun PairStep(
                 modifier = Modifier.fillMaxWidth(),
             )
             if (!typing) {
-                if (step.oidcEnabled) {
+                if (SSO_FLOW_SUPPORTED && step.oidcEnabled) {
                     ScanButton(stringResource(R.string.connect_sso_button), onOpenSso, state.busy)
                     Notice(stringResource(R.string.connect_sso_hint), DowntifyIcons.Info)
                 }
@@ -900,6 +900,12 @@ private fun ConnectPairPreview() {
 }
 
 private const val STEPS = 2
+
+/**
+ * Hidden until upstream Downtify adds a mobile callback/pairing redirect for `/api/auth/oidc/callback`
+ * (currently `downtify/web/routes/auth.py` unconditionally returns `RedirectResponse('/', 303)`).
+ */
+private const val SSO_FLOW_SUPPORTED = false
 
 /** Below this a step's picture is too small to read: the form gets the room instead. */
 private val MIN_ILLUSTRATION_HEIGHT = 96.dp

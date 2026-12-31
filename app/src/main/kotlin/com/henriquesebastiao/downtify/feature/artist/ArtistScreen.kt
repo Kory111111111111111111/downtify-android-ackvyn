@@ -113,14 +113,6 @@ fun ArtistScreen(
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = {
-                    CircleButton(
-                        DowntifyIcons.Back,
-                        stringResource(R.string.action_back),
-                        onBack,
-                        Modifier.padding(start = Spacing.xs),
-                    )
-                },
             )
         },
     ) { padding ->
