@@ -342,6 +342,14 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 4 } +
                 fadeOut(tween(180, easing = FastOutSlowInEasing))
         },
+        predictivePopEnterTransition = { _ ->
+            slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 10 } +
+                fadeIn(tween(220, easing = FastOutSlowInEasing))
+        },
+        predictivePopExitTransition = { _ ->
+            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 2 } +
+                fadeOut(tween(180, easing = FastOutSlowInEasing))
+        },
     ) {
         composable<HomeDestination> {
             HomeRoute(
