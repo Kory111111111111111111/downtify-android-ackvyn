@@ -78,11 +78,13 @@ import com.henriquesebastiao.downtify.core.player.PlayerEvent
 import com.henriquesebastiao.downtify.feature.about.AboutRoute
 import com.henriquesebastiao.downtify.feature.about.LicenseRoute
 import com.henriquesebastiao.downtify.feature.artist.ArtistRoute
+import com.henriquesebastiao.downtify.feature.charts.ChartsRoute as ChartsScreenRoute
 import com.henriquesebastiao.downtify.feature.collection.CollectionRoute
 import com.henriquesebastiao.downtify.feature.connect.ConnectRoute
 import com.henriquesebastiao.downtify.feature.discover.DiscoverRoute
 import com.henriquesebastiao.downtify.feature.downloads.DownloadsRoute
 import com.henriquesebastiao.downtify.feature.monitor.MonitorRoute
+import com.henriquesebastiao.downtify.feature.stats.StatsRoute as StatsScreenRoute
 import com.henriquesebastiao.downtify.feature.home.HomeRoute
 import com.henriquesebastiao.downtify.feature.library.LibraryNavigation
 import com.henriquesebastiao.downtify.feature.library.LibraryRoute
@@ -117,9 +119,11 @@ import com.henriquesebastiao.downtify.ui.navigation.AboutRoute as AboutDestinati
 import com.henriquesebastiao.downtify.ui.navigation.AlbumRoute
 import com.henriquesebastiao.downtify.ui.navigation.AppDrawer
 import com.henriquesebastiao.downtify.ui.navigation.ArtistRoute as ArtistDestination
+import com.henriquesebastiao.downtify.ui.navigation.ChartsRoute as ChartsDestination
 import com.henriquesebastiao.downtify.ui.navigation.DiscoverRoute as DiscoverDestination
 import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsDestination
 import com.henriquesebastiao.downtify.ui.navigation.MonitorRoute as MonitorDestination
+import com.henriquesebastiao.downtify.ui.navigation.StatsRoute as StatsDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FloatingNavBar
@@ -217,6 +221,7 @@ private fun MainShell() {
     val trashOn by trash.canManage.collectAsStateWithLifecycle()
     val drawerVm: DrawerViewModel = hiltViewModel()
     val drawerStatus by drawerVm.statusState.collectAsStateWithLifecycle()
+    val statsOn by drawerVm.statsEnabled.collectAsStateWithLifecycle()
     AppDrawer(
         drawerState = drawerState,
         selected = DrawerDestination.entries.firstOrNull { destination?.hasRoute(it.route::class) == true },
@@ -224,7 +229,9 @@ private fun MainShell() {
             scope.launch { drawerState.close() }
             navController.navigate(item.route) { launchSingleTop = true }
         },
-        destinations = DrawerDestination.entries.filter { trashOn || !it.trashOnly },
+        destinations = DrawerDestination.entries.filter {
+            (trashOn || !it.trashOnly) && (statsOn || !it.statsOnly)
+        },
         statusState = drawerStatus,
         onRefreshSync = drawerVm::refreshSync,
         onOpenSettings = {
@@ -427,6 +434,15 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
                     }
                 },
             )
+        }
+        composable<ChartsDestination> {
+            ChartsScreenRoute(
+                onBack = navController::popBackStack,
+                onOpenInSearch = { navController.navigate(SearchQueryRoute(it)) },
+            )
+        }
+        composable<StatsDestination> {
+            StatsScreenRoute(onBack = navController::popBackStack)
         }
         composable<MonitorDestination> { MonitorRoute(onBack = navController::popBackStack) }
         composable<TrashDestination> { TrashScreenRoute(onBack = navController::popBackStack) }

@@ -52,6 +52,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             swipeGesturesEnabled = prefs[SWIPE_GESTURES_ENABLED] ?: defaults.swipeGesturesEnabled,
             swipeRightAction = enumOr(prefs[SWIPE_RIGHT_ACTION], defaults.swipeRightAction),
             swipeLeftAction = enumOr(prefs[SWIPE_LEFT_ACTION], defaults.swipeLeftAction),
+            playerArtworkStyle = enumOr(prefs[PLAYER_ARTWORK_STYLE], defaults.playerArtworkStyle),
+            vinylWearEnabled = prefs[VINYL_WEAR_ENABLED] ?: defaults.vinylWearEnabled,
         )
     }
 
@@ -157,6 +159,14 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[SWIPE_LEFT_ACTION] = value.name }
     }
 
+    suspend fun setPlayerArtworkStyle(value: PlayerArtworkStyle) {
+        store.edit { it[PLAYER_ARTWORK_STYLE] = value.name }
+    }
+
+    suspend fun setVinylWearEnabled(enabled: Boolean) {
+        store.edit { it[VINYL_WEAR_ENABLED] = enabled }
+    }
+
     suspend fun setLibraryTabOrder(order: List<String>) {
         val normalized = normalizeTabOrder(order.joinToString(","))
         store.edit { it[LIBRARY_TAB_ORDER] = normalized.joinToString(",") }
@@ -207,5 +217,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val SWIPE_GESTURES_ENABLED = booleanPreferencesKey("swipe_gestures_enabled")
         val SWIPE_RIGHT_ACTION = stringPreferencesKey("swipe_right_action")
         val SWIPE_LEFT_ACTION = stringPreferencesKey("swipe_left_action")
+        val PLAYER_ARTWORK_STYLE = stringPreferencesKey("player_artwork_style")
+        val VINYL_WEAR_ENABLED = booleanPreferencesKey("vinyl_wear_enabled")
     }
 }

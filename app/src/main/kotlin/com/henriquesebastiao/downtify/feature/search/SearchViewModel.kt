@@ -6,11 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.ServerResult
 import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
-import com.henriquesebastiao.downtify.core.network.ApiFactory
-import com.henriquesebastiao.downtify.core.network.dto.MonitorCreateRequest
-import com.henriquesebastiao.downtify.core.network.session.SessionStore
-import retrofit2.HttpException
-import kotlinx.coroutines.CancellationException
+import com.henriquesebastiao.downtify.core.data.monitor.MonitorRepository
+import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.model.Album
 import com.henriquesebastiao.downtify.core.model.Artist
@@ -94,6 +91,8 @@ data class SearchUiState(
     val library: LibrarySnapshot? = null,
     /** Liked library track ids. */
     val likedIds: Set<String> = emptySet(),
+    /** Whether the server allows paired mobile tokens to add Monitor watches (`capabilities.monitor`). */
+    val canMonitorWrites: Boolean = false,
 )
 
 /** One-off messages for the snackbar. */
@@ -121,8 +120,8 @@ class SearchViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     queue: ServerQueueRepository,
     private val remotePlayback: RemotePlayback,
-    private val sessions: SessionStore,
-    private val apis: ApiFactory,
+    private val monitor: MonitorRepository,
+    serverRepo: ServerRepository,
 ) : ViewModel() {
     private val query = savedState.getStateFlow(KEY_QUERY, "")
     private val filter = savedState.getStateFlow(KEY_FILTER, SearchFilter.All.name)
@@ -168,7 +167,7 @@ class SearchViewModel @Inject constructor(
         RemoteState(jobs, albums, playing.streamVideoId, lookup, playing.trackId, playing.isPlaying, liked)
     }
 
-    val uiState: StateFlow<SearchUiState> = combine(local, server, remote) { l, s, r ->
+    val uiState: StateFlow<SearchUiState> = combine(local, server, remote, serverRepo.serverInfo) { l, s, r, info ->
         l.copy(
             server = s,
             jobs = r.jobs,
@@ -178,6 +177,7 @@ class SearchViewModel @Inject constructor(
             currentTrackId = r.trackId,
             isPlaying = r.isPlaying,
             likedIds = r.likedIds,
+            canMonitorWrites = info?.capabilities?.monitor == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchUiState())
 
@@ -241,24 +241,18 @@ class SearchViewModel @Inject constructor(
 
     fun monitorLink(link: ResolvedLink) {
         val url = link.url.trim()
-        val session = sessions.current ?: return
         if (url.isBlank()) return
         viewModelScope.launch {
-            try {
-                apis.create(session.baseUrl).createMonitorWatch(MonitorCreateRequest(url = url, intervalMinutes = 60))
-                messageChannel.send(SearchMessage.MonitorAdded)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: HttpException) {
-                messageChannel.send(
-                    if (e.code() == 401 || e.code() == 403) {
+            when (val result = monitor.create(url = url, intervalMinutes = 60)) {
+                is ServerResult.Ok -> messageChannel.send(SearchMessage.MonitorAdded)
+                is ServerResult.Failed -> messageChannel.send(
+                    if (result.status == 401 || result.status == 403) {
                         SearchMessage.MonitorWebSessionRequired
                     } else {
                         SearchMessage.MonitorFailed
                     },
                 )
-            } catch (_: Exception) {
-                messageChannel.send(SearchMessage.MonitorFailed)
+                ServerResult.Unreachable -> messageChannel.send(SearchMessage.MonitorFailed)
             }
         }
     }

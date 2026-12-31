@@ -38,6 +38,10 @@ data class Capabilities(
     val librarySync: Boolean = false,
     /** The app may sign in with a username and password (`POST /api/auth/token`); else it pairs with a code. */
     val passwordSignIn: Boolean = false,
+    val charts: Boolean = false,
+    val stats: Boolean = false,
+    /** Whether the server allows paired `CLIENT` tokens to manage Monitor watches (add/edit/check/delete). */
+    val monitor: Boolean = false,
 )
 
 data class Transcoding(

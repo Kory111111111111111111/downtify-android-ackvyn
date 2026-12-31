@@ -46,6 +46,13 @@ class StreamVideoTest {
     fun asksForASearchOtherwise() {
         assertNull(StreamVideo.videoIdOf(song("spotify:track:abc")))
         assertNull(StreamVideo.videoIdOf(song("", "https://open.spotify.com/track/abc")))
+        // Non-YouTube sources never pass their ID or non-YouTube watch link straight through.
+        val deezerEleven = RemoteSong(
+            "12345678901", "One More Time", listOf("Daft Punk"), "Discovery", "", 320,
+            "https://www.deezer.com/track/12345678901", CatalogSource.Deezer, "", "2001", "{}",
+        )
+        assertNull(StreamVideo.videoIdOf(deezerEleven))
+        assertNull(StreamVideo.videoIdOf(song("", "https://example.com/watch?v=dQw4w9WgXcQ")))
     }
 
     @Test

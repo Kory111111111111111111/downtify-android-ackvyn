@@ -17,6 +17,9 @@ enum class AppIcon { Classic, Pulse, Vinyl, Ackvyn, Wavfin }
 /** Action performed when swiping a track row left or right. */
 enum class TrackSwipeAction { None, AddToQueue, ToggleLike, FindSimilar, GoToArtist, GoToAlbum }
 
+/** Artwork style shown on the Now Playing screen. */
+enum class PlayerArtworkStyle { Cover, Vinyl }
+
 enum class LibraryLayout { Grid, List }
 
 enum class LibrarySort {
@@ -67,6 +70,10 @@ data class UserSettings(
     val swipeRightAction: TrackSwipeAction = TrackSwipeAction.AddToQueue,
     /** Action triggered when swiping a track row left (end-to-start). */
     val swipeLeftAction: TrackSwipeAction = TrackSwipeAction.ToggleLike,
+    /** Now Playing artwork style: classic square album cover or spinning jukebox vinyl record. */
+    val playerArtworkStyle: PlayerArtworkStyle = PlayerArtworkStyle.Cover,
+    /** Whether vinyl records subtly accumulate wear marks with repeated listens. */
+    val vinylWearEnabled: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_OFFLINE_LIMIT = 8_000_000_000L

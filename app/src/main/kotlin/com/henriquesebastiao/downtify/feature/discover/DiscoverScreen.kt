@@ -68,6 +68,7 @@ import com.henriquesebastiao.downtify.core.model.DiscoverPlaylist
 import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.CoverItem
 import com.henriquesebastiao.downtify.ui.common.LoadError
+import com.henriquesebastiao.downtify.ui.common.SkeletonDiscover
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
@@ -179,23 +180,10 @@ fun DiscoverScreen(
     }
 }
 
-/** The first suggestions take the server a while to build: a long wait, so the wavy indicator. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Proper shimmer skeleton while Discover suggestions load from the server. */
 @Composable
 private fun Loading() {
-    Column(
-        Modifier.fillMaxSize().padding(Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularWavyProgressIndicator(Modifier.size(56.dp))
-        Text(
-            stringResource(R.string.discover_loading),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
+    SkeletonDiscover()
 }
 
 @Composable

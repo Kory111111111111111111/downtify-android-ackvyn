@@ -1,5 +1,8 @@
 package com.henriquesebastiao.downtify.core.network.dto
 
+import com.henriquesebastiao.downtify.core.model.MonitorWatch
+import com.henriquesebastiao.downtify.core.model.MonitorWatchKind
+import com.henriquesebastiao.downtify.core.model.MonitorWatchProgress
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -18,7 +21,22 @@ data class MonitorWatchDto(
     @SerialName("last_track_count") val lastTrackCount: Int = 0,
     @SerialName("release_types") val releaseTypes: List<String> = emptyList(),
     @SerialName("new_only") val newOnly: Boolean = false,
-)
+) {
+    fun toModel() = MonitorWatch(
+        id = id,
+        kind = MonitorWatchKind.of(kind),
+        source = source,
+        sourceId = spotifyId,
+        name = name,
+        url = url,
+        intervalMinutes = intervalMinutes,
+        enabled = enabled,
+        lastChecked = lastChecked,
+        lastTrackCount = lastTrackCount,
+        releaseTypes = releaseTypes,
+        newOnly = newOnly,
+    )
+}
 
 @Serializable
 data class MonitorProgressDto(
@@ -35,7 +53,18 @@ data class MonitorWatchProgressDto(
     val total: Int = 0,
     val unread: Int = 0,
     val repeats: Int = 0,
-)
+) {
+    fun toModel() = MonitorWatchProgress(
+        id = id,
+        kind = MonitorWatchKind.of(kind),
+        done = done,
+        failed = failed,
+        toGo = toGo,
+        total = total,
+        unread = unread,
+        repeats = repeats,
+    )
+}
 
 @Serializable
 data class MonitorCreateRequest(

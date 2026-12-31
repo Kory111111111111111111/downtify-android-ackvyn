@@ -47,6 +47,13 @@ sealed interface UpdateState {
     data class Error(val message: String) : UpdateState
 }
 
+sealed interface ReleaseHistoryState {
+    data object Idle : ReleaseHistoryState
+    data object Loading : ReleaseHistoryState
+    data class Loaded(val releases: List<ReleaseInfo>) : ReleaseHistoryState
+    data object Error : ReleaseHistoryState
+}
+
 /**
  * Checks the fork's GitHub Releases API for newer APKs, downloads them into app cache with
  * progress updates, and builds a FileProvider install intent. Uses a dedicated clean OkHttpClient
@@ -65,6 +72,22 @@ class AppUpdateManager @Inject constructor(
 
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
+
+    private val _history = MutableStateFlow<ReleaseHistoryState>(ReleaseHistoryState.Idle)
+    val history: StateFlow<ReleaseHistoryState> = _history.asStateFlow()
+
+    suspend fun loadReleaseHistory(endpointUrl: String = ALL_RELEASES_URL) {
+        if (_history.value is ReleaseHistoryState.Loading) return
+        _history.value = ReleaseHistoryState.Loading
+        _history.value = try {
+            val releases = withContext(Dispatchers.IO) { fetchReleases(endpointUrl) }
+            ReleaseHistoryState.Loaded(releases)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ReleaseHistoryState.Error
+        }
+    }
 
     suspend fun checkForUpdate(
         currentVersion: String = BuildConfig.VERSION_NAME,
@@ -198,6 +221,22 @@ class AppUpdateManager @Inject constructor(
         }
     }
 
+    private fun fetchReleases(endpointUrl: String): List<ReleaseInfo> {
+        val request = Request.Builder()
+            .url(endpointUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", USER_AGENT)
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            if (response.code == HTTP_NOT_FOUND) return emptyList()
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            val arr = Json.parseToJsonElement(response.body.string()).jsonArray
+            return arr.mapNotNull { el ->
+                runCatching { parseReleaseObject(el.jsonObject) }.getOrNull()
+            }
+        }
+    }
+
     private fun updatesDir(): File = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
 
     private fun cachedApkFor(version: String): File = File(updatesDir(), "downtify-$version.apk")
@@ -205,6 +244,8 @@ class AppUpdateManager @Inject constructor(
     companion object {
         const val LATEST_RELEASE_URL =
             "https://api.github.com/repos/Kory111111111111111111/downtify-android-ackvyn/releases/latest"
+        const val ALL_RELEASES_URL =
+            "https://api.github.com/repos/Kory111111111111111111/downtify-android-ackvyn/releases?per_page=25"
         private const val USER_AGENT = "Downtify-Android"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val UPDATES_DIR = "updates"
@@ -216,8 +257,10 @@ class AppUpdateManager @Inject constructor(
         private const val PROGRESS_STEP = 0.02f
         private const val HTTP_NOT_FOUND = 404
 
-        internal fun parseReleaseJson(raw: String): ReleaseInfo? {
-            val root = Json.parseToJsonElement(raw).jsonObject
+        internal fun parseReleaseJson(raw: String): ReleaseInfo? =
+            parseReleaseObject(Json.parseToJsonElement(raw).jsonObject)
+
+        internal fun parseReleaseObject(root: JsonObject): ReleaseInfo? {
             val tagName = root["tag_name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
             val version = tagName.removePrefix("v").removePrefix("V")
             val body = root["body"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()

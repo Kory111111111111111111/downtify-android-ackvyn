@@ -1,5 +1,12 @@
 package com.henriquesebastiao.downtify.feature.home
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,7 +44,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -53,6 +65,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyLogo
+import com.henriquesebastiao.downtify.ui.common.SkeletonHome
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
@@ -129,11 +142,58 @@ fun HomeScreen(
                     )
                 },
                 title = {
+                    val syncing = state.status == ServerStatus.Syncing
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                     ) {
-                        DowntifyLogo(size = 32.dp)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(44.dp)) {
+                            if (syncing) {
+                                val waveTransition = rememberInfiniteTransition(label = "headerSyncWave")
+                                val phase by waveTransition.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = (2.0 * PI).toFloat(),
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(durationMillis = 1600, easing = LinearEasing),
+                                        repeatMode = RepeatMode.Restart,
+                                    ),
+                                    label = "syncWavePhase",
+                                )
+                                val pulseAlpha by waveTransition.animateFloat(
+                                    initialValue = 0.9f,
+                                    targetValue = 0.35f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(durationMillis = 900),
+                                        repeatMode = RepeatMode.Reverse,
+                                    ),
+                                    label = "syncWaveAlpha",
+                                )
+                                val ringColor = MaterialTheme.colorScheme.primary
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val cx = size.width / 2f
+                                    val cy = size.height / 2f
+                                    val baseRadius = size.minDimension * 0.44f
+                                    val amp = size.minDimension * 0.048f
+                                    val lobes = 7
+                                    val steps = 72
+                                    val path = Path()
+                                    for (i in 0..steps) {
+                                        val angle = (i.toFloat() / steps) * (2.0 * PI).toFloat()
+                                        val r = baseRadius + amp * sin(angle * lobes + phase)
+                                        val x = cx + r * cos(angle)
+                                        val y = cy + r * sin(angle)
+                                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                    }
+                                    path.close()
+                                    drawPath(
+                                        path = path,
+                                        color = ringColor.copy(alpha = pulseAlpha),
+                                        style = Stroke(width = 2.5.dp.toPx()),
+                                    )
+                                }
+                            }
+                            DowntifyLogo(size = 32.dp)
+                        }
                         Text(
                             stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleLarge,
@@ -155,9 +215,7 @@ fun HomeScreen(
             ) {
                 when {
                     state.loading -> item(key = "loading") {
-                        Box(Modifier.fillMaxWidth().padding(Spacing.xxl), contentAlignment = Alignment.Center) {
-                            LoadingIndicator()
-                        }
+                        SkeletonHome()
                     }
 
                     state.libraryEmpty -> item(key = "empty") {

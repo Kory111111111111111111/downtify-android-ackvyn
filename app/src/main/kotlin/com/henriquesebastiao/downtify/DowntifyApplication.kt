@@ -12,7 +12,9 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.henriquesebastiao.downtify.core.data.charts.ChartsRepository
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
+import com.henriquesebastiao.downtify.core.data.discover.DiscoverRepository
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
@@ -41,6 +43,10 @@ class DowntifyApplication :
 
     @Inject lateinit var settings: SettingsRepository
 
+    @Inject lateinit var discover: DiscoverRepository
+
+    @Inject lateinit var charts: ChartsRepository
+
     @Inject
     @ApplicationScope
     lateinit var appScope: CoroutineScope
@@ -62,6 +68,9 @@ class DowntifyApplication :
         appScope.launch {
             runCatching { AppIconSwitcher.apply(this@DowntifyApplication, settings.settings.first().appIcon) }
         }
+        // Asynchronously warm Discover and Charts caches so those tabs open instantly.
+        appScope.launch { runCatching { charts.load(forceRefresh = false) } }
+        appScope.launch { runCatching { discover.preload() } }
     }
 
     /** Covers load through the app's OkHttp client, so they carry the device token. */

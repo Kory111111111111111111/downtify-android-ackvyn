@@ -7,6 +7,7 @@ import java.net.URISyntaxException
 enum class CatalogSource {
     Spotify,
     YouTube,
+    Deezer,
 
     /** The query itself, offered for Soulseek when YouTube Music has nothing (`text_search`). */
     TextSearch,
@@ -17,6 +18,7 @@ enum class CatalogSource {
         fun of(wire: String): CatalogSource = when (wire) {
             "spotify" -> Spotify
             "youtube", "youtube-music" -> YouTube
+            "deezer" -> Deezer
             "text_search" -> TextSearch
             else -> Other
         }
@@ -72,11 +74,12 @@ data class ResolvedLink(
     val albums: List<RemoteAlbum>,
 )
 
-/** Links the server can resolve: Spotify and YouTube (Music) tracks, albums, playlists and artists. */
+/** Links the server can resolve: Spotify, YouTube (Music), and Deezer tracks, albums, playlists and artists. */
 object CatalogLinks {
     private val SPOTIFY_HOSTS = setOf("open.spotify.com", "play.spotify.com")
     private val YOUTUBE_HOSTS =
         setOf("music.youtube.com", "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
+    private val DEEZER_HOSTS = setOf("www.deezer.com", "deezer.com", "link.deezer.com")
 
     /** Whether [text] (trimmed) is one link the server can resolve, rather than words to search. */
     fun isLink(text: String): Boolean {
@@ -86,6 +89,7 @@ object CatalogLinks {
         return when (host) {
             in SPOTIFY_HOSTS -> SPOTIFY_KINDS.any { path.contains("/$it/") }
             in YOUTUBE_HOSTS -> host == "youtu.be" || YOUTUBE_PATHS.any { path.startsWith(it) }
+            in DEEZER_HOSTS -> host == "link.deezer.com" || DEEZER_KINDS.any { path.contains("/$it/") }
             else -> false
         }
     }
@@ -108,6 +112,7 @@ object CatalogLinks {
 
     private val SPOTIFY_KINDS = listOf("track", "album", "playlist", "artist")
     private val YOUTUBE_PATHS = listOf("/watch", "/playlist", "/browse/", "/channel/", "/@")
+    private val DEEZER_KINDS = listOf("track", "album", "playlist", "artist")
 }
 
 enum class ServerJobStatus {

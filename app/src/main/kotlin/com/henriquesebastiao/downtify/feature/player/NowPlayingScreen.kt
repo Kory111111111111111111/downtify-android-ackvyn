@@ -1,6 +1,9 @@
 package com.henriquesebastiao.downtify.feature.player
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -37,15 +40,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import com.henriquesebastiao.downtify.ui.common.LocalVinylWearEnabled
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -56,7 +72,9 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.cast.MediaRouteButton
 import androidx.media3.cast.rememberMediaRouteButtonState
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
+import com.henriquesebastiao.downtify.ui.common.LocalPlayerArtworkStyle
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
@@ -179,9 +197,12 @@ fun NowPlayingScreen(
                     )
                     // The cover takes whatever the rest leaves, square; horizontal swipe skips tracks.
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val trackKey = track?.id ?: stream?.videoId ?: episode?.let { "ep:${it.episodeId}" } ?: coverUrl.orEmpty()
                         SwipeableCover(
                             coverUrl = coverUrl,
+                            trackKey = trackKey,
                             placeholderIcon = if (episode != null) DowntifyIcons.Podcasts else DowntifyIcons.Song,
+                            isPlaying = state.isPlaying,
                             onSwipeNext = { if (episode != null) actions.onSkipForward() else actions.onNext() },
                             onSwipePrevious = { if (episode != null) actions.onSkipBack() else actions.onPrevious() },
                             coverModifier = coverModifier,
@@ -640,7 +661,9 @@ internal fun playerContent(): Color = MaterialTheme.colorScheme.onPrimaryContain
 @Composable
 private fun SwipeableCover(
     coverUrl: String?,
+    trackKey: String,
     placeholderIcon: Int,
+    isPlaying: Boolean,
     onSwipeNext: () -> Unit,
     onSwipePrevious: () -> Unit,
     coverModifier: Modifier,
@@ -652,6 +675,7 @@ private fun SwipeableCover(
     val maxDragPx = with(density) { COVER_SWIPE_MAX_DRAG.toPx() }
     val dragOffsetX = remember { Animatable(0f) }
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val artworkStyle = LocalPlayerArtworkStyle.current
 
     Box(
         modifier = Modifier
@@ -676,22 +700,223 @@ private fun SwipeableCover(
                 },
             ),
     ) {
+        val swipeTransform = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val x = dragOffsetX.value
+                translationX = x
+                rotationZ = (x / thresholdPx).coerceIn(-1.5f, 1.5f) * COVER_SWIPE_TILT_DEG
+                alpha = 1f - (abs(x) / (thresholdPx * COVER_SWIPE_FADE_SPAN)).coerceIn(0f, COVER_SWIPE_MAX_FADE)
+            }
+        if (artworkStyle == PlayerArtworkStyle.Vinyl) {
+            JukeboxVinylRecord(
+                coverUrl = coverUrl,
+                trackKey = trackKey,
+                placeholderIcon = placeholderIcon,
+                isPlaying = isPlaying,
+                modifier = swipeTransform,
+            )
+        } else {
+            Artwork(
+                url = coverUrl,
+                contentDescription = null,
+                shape = DowntifyShape.Artwork,
+                placeholderIcon = placeholderIcon,
+                modifier = swipeTransform,
+            )
+        }
+    }
+}
+
+/**
+ * Classic jukebox vinyl record: concentric pressed micro-grooves, subtle diagonal sheen,
+ * album-art center label, and spindle hole. Spins smoothly while playing and coasts to a
+ * gentle stop using the M3E spatial spring when paused.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun JukeboxVinylRecord(
+    coverUrl: String?,
+    trackKey: String,
+    placeholderIcon: Int,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val wearEnabled = LocalVinylWearEnabled.current
+    val prefs = remember(context) { context.getSharedPreferences(VINYL_WEAR_PREFS, Context.MODE_PRIVATE) }
+    var playCount by remember(trackKey) { mutableIntStateOf(if (trackKey.isBlank()) 0 else prefs.getInt(trackKey, 0)) }
+    LaunchedEffect(trackKey, isPlaying) {
+        if (isPlaying && trackKey.isNotBlank()) {
+            val next = prefs.getInt(trackKey, 0) + 1
+            prefs.edit().putInt(trackKey, next).apply()
+            playCount = next
+        }
+    }
+    // 0 = brand new mint record; ramps gently over 40 listens to subtle vintage patina.
+    val wear = if (wearEnabled && playCount > 1) {
+        ((playCount - 1).toFloat() / VINYL_FULL_WEAR_PLAYS).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val wearMarks = remember(trackKey) { generateVinylWearMarks(trackKey.hashCode()) }
+
+    val rotation = remember { Animatable(0f) }
+    val coastSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            while (true) {
+                val start = rotation.value % 360f
+                rotation.snapTo(start)
+                rotation.animateTo(
+                    targetValue = start + 360f,
+                    animationSpec = tween(durationMillis = VINYL_REV_MS, easing = LinearEasing),
+                )
+            }
+        } else {
+            rotation.animateTo(rotation.value + VINYL_COAST_DEG, coastSpec)
+        }
+    }
+
+    val accent = MaterialTheme.colorScheme.primary
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = rotation.value },
+        ) {
+            val radius = size.minDimension / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+
+            drawCircle(color = Color(0xFF0E0E10), radius = radius, center = center)
+            drawCircle(
+                color = Color(0xFF28282D),
+                radius = radius * 0.99f,
+                center = center,
+                style = Stroke(width = radius * 0.025f),
+            )
+
+            val grooveSteps = 18
+            for (i in 0 until grooveSteps) {
+                val f = 0.43f + (i.toFloat() / grooveSteps) * 0.51f
+                drawCircle(
+                    color = Color.White.copy(alpha = (if (i % 3 == 0) 0.085f else 0.035f) + wear * 0.035f),
+                    radius = radius * f,
+                    center = center,
+                    style = Stroke(width = 1.2f),
+                )
+            }
+
+            if (wear > 0f) {
+                val scratchCount = (wearMarks.scratches.size * wear).toInt().coerceAtLeast(1)
+                for (i in 0 until scratchCount) {
+                    val s = wearMarks.scratches[i]
+                    val startR = radius * s.startR
+                    val endR = radius * s.endR
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.045f + wear * 0.09f),
+                        start = Offset(center.x + startR * cos(s.angle), center.y + startR * sin(s.angle)),
+                        end = Offset(center.x + endR * cos(s.angle + s.drift), center.y + endR * sin(s.angle + s.drift)),
+                        strokeWidth = 1f,
+                    )
+                }
+                val speckCount = (wearMarks.specks.size * wear).toInt().coerceAtLeast(1)
+                for (i in 0 until speckCount) {
+                    val d = wearMarks.specks[i]
+                    val r = radius * d.radius
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.08f + wear * 0.14f),
+                        radius = d.size * (0.7f + wear * 0.5f),
+                        center = Offset(center.x + r * cos(d.angle), center.y + r * sin(d.angle)),
+                    )
+                }
+            }
+
+            drawCircle(
+                brush = Brush.sweepGradient(
+                    0.0f to Color.Transparent,
+                    0.08f to Color.White.copy(alpha = (0.14f - wear * 0.04f).coerceAtLeast(0.06f)),
+                    0.18f to Color.Transparent,
+                    0.50f to Color.Transparent,
+                    0.58f to Color.White.copy(alpha = (0.12f - wear * 0.03f).coerceAtLeast(0.05f)),
+                    0.68f to Color.Transparent,
+                    1.0f to Color.Transparent,
+                ),
+                radius = radius * 0.96f,
+                center = center,
+            )
+
+            drawCircle(
+                color = accent.copy(alpha = (0.55f - wear * 0.18f).coerceAtLeast(0.32f)),
+                radius = radius * 0.40f,
+                center = center,
+                style = Stroke(width = radius * 0.016f),
+            )
+        }
+
         Artwork(
             url = coverUrl,
             contentDescription = null,
-            shape = DowntifyShape.Artwork,
+            shape = CircleShape,
             placeholderIcon = placeholderIcon,
             modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val x = dragOffsetX.value
-                    translationX = x
-                    rotationZ = (x / thresholdPx).coerceIn(-1.5f, 1.5f) * COVER_SWIPE_TILT_DEG
-                    alpha = 1f - (abs(x) / (thresholdPx * COVER_SWIPE_FADE_SPAN)).coerceIn(0f, COVER_SWIPE_MAX_FADE)
-                },
+                .fillMaxSize(0.39f)
+                .graphicsLayer { rotationZ = rotation.value },
         )
+
+        // Subtle warm ring patina on the label edge once played many times.
+        if (wear > 0.1f) {
+            Canvas(modifier = Modifier.fillMaxSize(0.39f)) {
+                val radius = size.minDimension / 2f
+                drawCircle(
+                    color = Color(0xFFD9C7A3).copy(alpha = wear * 0.16f),
+                    radius = radius * 0.95f,
+                    style = Stroke(width = radius * 0.045f),
+                )
+            }
+        }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = size.minDimension / 2f
+            drawCircle(color = Color(0xFF1A1A1D), radius = radius * 0.048f)
+            drawCircle(
+                color = Color.White.copy(alpha = 0.35f + wear * 0.15f),
+                radius = radius * 0.048f,
+                style = Stroke(width = 1.5f),
+            )
+        }
     }
 }
+
+private data class VinylScratch(val angle: Float, val drift: Float, val startR: Float, val endR: Float)
+private data class VinylSpeck(val angle: Float, val radius: Float, val size: Float)
+private data class VinylWearMarks(val scratches: List<VinylScratch>, val specks: List<VinylSpeck>)
+
+private fun generateVinylWearMarks(seed: Int): VinylWearMarks {
+    val rng = Random(seed)
+    val scratches = List(14) {
+        val startR = 0.46f + rng.nextFloat() * 0.40f
+        VinylScratch(
+            angle = rng.nextFloat() * (2f * Math.PI.toFloat()),
+            drift = (rng.nextFloat() - 0.5f) * 0.24f,
+            startR = startR,
+            endR = (startR + 0.04f + rng.nextFloat() * 0.09f).coerceAtMost(0.95f),
+        )
+    }
+    val specks = List(22) {
+        VinylSpeck(
+            angle = rng.nextFloat() * (2f * Math.PI.toFloat()),
+            radius = 0.45f + rng.nextFloat() * 0.48f,
+            size = 1.2f + rng.nextFloat() * 1.4f,
+        )
+    }
+    return VinylWearMarks(scratches, specks)
+}
+
+private const val VINYL_WEAR_PREFS = "vinyl_wear"
+private const val VINYL_FULL_WEAR_PLAYS = 40f
+private const val VINYL_REV_MS = 12_000
+private const val VINYL_COAST_DEG = 14f
 
 private val COMPACT_HEIGHT = 720.dp
 private val MAX_COVER = 420.dp

@@ -107,6 +107,9 @@ class DerivedLibraryStateTest {
 
     @Test
     fun `search results survive playback and likes but update with the catalog`() = runTest(dispatcher) {
+        val serverRepo = mockk<com.henriquesebastiao.downtify.core.data.session.ServerRepository>(relaxed = true) {
+            every { serverInfo } returns MutableStateFlow(null)
+        }
         val model = SearchViewModel(
             SavedStateHandle(mapOf("query" to "x")),
             repository,
@@ -115,7 +118,7 @@ class DerivedLibraryStateTest {
             queue,
             remotePlayback,
             mockk(relaxed = true),
-            mockk(relaxed = true),
+            serverRepo,
         )
         viewModels.put("subject", model)
         model.uiState.test {

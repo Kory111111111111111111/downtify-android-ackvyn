@@ -21,6 +21,7 @@ import com.henriquesebastiao.downtify.core.model.StreamFormat
 import com.henriquesebastiao.downtify.core.model.StreamQuality
 import com.henriquesebastiao.downtify.core.model.Transcoding
 import com.henriquesebastiao.downtify.update.AppUpdateManager
+import com.henriquesebastiao.downtify.update.ReleaseHistoryState
 import com.henriquesebastiao.downtify.update.ReleaseInfo
 import com.henriquesebastiao.downtify.update.UpdateScheduler
 import com.henriquesebastiao.downtify.update.UpdateState
@@ -50,6 +51,7 @@ data class SettingsUiState(
     val locationChange: OfflineLocationChange = OfflineLocationChange.Idle,
     val clientCertificate: String? = null,
     val updateState: UpdateState = UpdateState.Idle,
+    val releaseHistory: ReleaseHistoryState = ReleaseHistoryState.Idle,
 )
 
 @HiltViewModel
@@ -66,8 +68,8 @@ class SettingsViewModel @Inject constructor(
         combine(server.serverInfo, server.connection, ::Pair),
         settings.settings,
         combine(offline.state, offline.locationChange, ::Pair),
-        updateManager.state,
-    ) { (session, clientCert), (info, connection), prefs, (offlineState, locationChange), updateState ->
+        combine(updateManager.state, updateManager.history, ::Pair),
+    ) { (session, clientCert), (info, connection), prefs, (offlineState, locationChange), (updateState, history) ->
         val transcoding = info?.capabilities?.transcoding ?: Transcoding()
         SettingsUiState(
             serverName = session?.serverName.orEmpty().ifBlank { info?.name.orEmpty() },
@@ -85,6 +87,7 @@ class SettingsViewModel @Inject constructor(
             locationChange = locationChange,
             clientCertificate = clientCert,
             updateState = updateState,
+            releaseHistory = history,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
@@ -115,11 +118,15 @@ class SettingsViewModel @Inject constructor(
     fun setSwipeGesturesEnabled(enabled: Boolean) = launch { settings.setSwipeGesturesEnabled(enabled) }
     fun setSwipeRightAction(value: TrackSwipeAction) = launch { settings.setSwipeRightAction(value) }
     fun setSwipeLeftAction(value: TrackSwipeAction) = launch { settings.setSwipeLeftAction(value) }
+    fun setPlayerArtworkStyle(value: com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle) =
+        launch { settings.setPlayerArtworkStyle(value) }
+    fun setVinylWearEnabled(enabled: Boolean) = launch { settings.setVinylWearEnabled(enabled) }
     fun setAutoCheckUpdates(enabled: Boolean) = launch {
         settings.setAutoCheckUpdates(enabled)
         if (enabled) UpdateScheduler.schedule(appContext) else UpdateScheduler.cancel(appContext)
     }
     fun checkForUpdates() = launch { updateManager.checkForUpdate() }
+    fun loadReleaseHistory() = launch { updateManager.loadReleaseHistory() }
     fun downloadUpdate(release: ReleaseInfo) = launch { updateManager.downloadUpdate(release) }
     fun canInstallUpdates(): Boolean = updateManager.canRequestPackageInstalls()
     fun installIntent(apkFile: File): Intent = updateManager.buildInstallIntent(apkFile)

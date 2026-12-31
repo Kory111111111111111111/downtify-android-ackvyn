@@ -26,17 +26,25 @@ object StreamVideo {
 
     /**
      * The video id to stream without asking the server: the song's own
-     * when it carries one (`song_id` of a YouTube Music row), or the `v`
-     * of a `music.youtube.com/watch` link it stands for. Null when only
-     * a search by artist and title can find it.
+     * when it comes from YouTube and carries one (`song_id` of a YouTube Music row),
+     * or the `v` of a YouTube `watch` link it stands for. Null for non-YouTube sources
+     * (such as Deezer or Spotify) so only a search by artist and title can find it.
      */
     fun videoIdOf(song: RemoteSong): String? {
-        if (isVideoId(song.id)) return song.id
-        val watch = song.url.takeIf { it.contains("watch") } ?: return null
-        val query = watch.substringAfter("?", "")
+        if (song.source == CatalogSource.YouTube && isVideoId(song.id)) return song.id
+        if (!isYouTubeWatchUrl(song.url)) return null
+        val query = song.url.substringAfter("?", "")
         val v = query.split("&").firstOrNull { it.startsWith("v=") }?.removePrefix("v=").orEmpty()
         return v.takeIf(::isVideoId)
     }
+
+    private fun isYouTubeWatchUrl(url: String): Boolean {
+        if (!url.contains("watch")) return false
+        val host = url.substringAfter("://", "").substringBefore('/').substringBefore('?').lowercase()
+        return host in YOUTUBE_HOSTS
+    }
+
+    private val YOUTUBE_HOSTS = setOf("music.youtube.com", "youtube.com", "www.youtube.com", "m.youtube.com")
 
     /** `/api/stream/file?video_id=…` on [baseUrl]: cached audio served by the server. */
     fun fileUrl(baseUrl: String, videoId: String): String =

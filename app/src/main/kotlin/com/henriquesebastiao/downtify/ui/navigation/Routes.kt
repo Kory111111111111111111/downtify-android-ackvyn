@@ -14,6 +14,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object DownloadsRoute
 
+@Serializable data object ChartsRoute
+
+@Serializable data object StatsRoute
+
 @Serializable data object MonitorRoute
 
 /** The server's music trash (an admin's pairing, while the server has it on). */
@@ -68,10 +72,14 @@ enum class DrawerDestination(
     @DrawableRes val selectedIcon: Int,
     /** Shown only to an admin's pairing on a server that has the music trash on. */
     val trashOnly: Boolean = false,
+    /** Shown only on a server that exposes `/api/stats` to paired mobile tokens (`capabilities.stats`). */
+    val statsOnly: Boolean = false,
 ) {
     Discover(DiscoverRoute, R.string.home_shortcut_discover, DowntifyIcons.Explore, DowntifyIcons.Explore),
+    Charts(ChartsRoute, R.string.nav_charts, DowntifyIcons.Graphic, DowntifyIcons.Graphic),
     Similar(SimilarRoute(), R.string.home_shortcut_similar, DowntifyIcons.Graphic, DowntifyIcons.Graphic),
     Podcasts(PodcastsRoute, R.string.home_shortcut_podcasts, DowntifyIcons.Podcasts, DowntifyIcons.Podcasts),
+    Stats(StatsRoute, R.string.nav_stats, DowntifyIcons.History, DowntifyIcons.History, statsOnly = true),
     Downloads(DownloadsRoute, R.string.nav_downloads, DowntifyIcons.Downloads, DowntifyIcons.DownloadsFilled),
     Monitor(MonitorRoute, R.string.nav_monitor, DowntifyIcons.Cloud, DowntifyIcons.Cloud),
     Trash(TrashRoute, R.string.nav_trash, DowntifyIcons.Delete, DowntifyIcons.Delete, trashOnly = true),

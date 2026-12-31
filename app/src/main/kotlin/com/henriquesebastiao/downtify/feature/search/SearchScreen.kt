@@ -401,7 +401,11 @@ private fun LazyListScope.linkResults(
             requested = link.tracks.isNotEmpty() && link.tracks.all { it.id in state.jobs },
             onDownload = { remote.onDownloadLink(link) },
             onPlay = { remote.onPlayLink(link) },
-            onMonitor = { remote.onMonitorLink(link) },
+            onMonitor = if (state.canMonitorWrites) {
+                { remote.onMonitorLink(link) }
+            } else {
+                null
+            },
         )
     }
     remoteSongs(link.tracks, state, navigation, remote)

@@ -136,4 +136,29 @@ class CatalogJsonTest {
         assertEquals(ServerJobStatus.Done, jobs.single().status)
         assertEquals(null, jobs.single().position)
     }
+
+    @Test
+    fun readsDeezerChartLeniently() {
+        val chart = CatalogJson.chart(
+            obj(
+                """{
+                    "tracks":[{"song_id":"3135556","name":"Harder, Better, Faster, Stronger","artists":["Daft Punk"],
+                      "album_name":"Discovery","cover_url":"c","duration":224,"url":"https://www.deezer.com/track/3135556",
+                      "source":"deezer"}],
+                    "albums":[{"album_id":"302127","name":"Discovery","artist":"Daft Punk","cover_url":"a",
+                      "url":"https://www.deezer.com/album/302127"}],
+                    "artists":[{"id":"27","name":"Daft Punk","picture_url":"p","link":"https://www.deezer.com/artist/27"}],
+                    "playlists":[{"id":"908","title":"Top Hits","creator":"Deezer","picture_url":"pl",
+                      "link":"https://www.deezer.com/playlist/908","nb_tracks":50}]
+                }""",
+            ),
+        )
+        assertEquals(1, chart.tracks.size)
+        assertEquals(CatalogSource.Deezer, chart.tracks.single().source)
+        assertEquals(1, chart.albums.size)
+        assertEquals("Daft Punk", chart.artists.single().name)
+        assertEquals("https://www.deezer.com/artist/27", chart.artists.single().url)
+        assertEquals(50, chart.playlists.single().trackCount)
+        assertTrue(CatalogJson.chart(obj("""{}""")).isEmpty)
+    }
 }

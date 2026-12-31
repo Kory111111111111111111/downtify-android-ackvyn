@@ -107,6 +107,10 @@ interface DowntifyApi {
     @POST("api/discover/listens")
     suspend fun reportListen(@Body body: ListenRequest): Response<Unit>
 
+    /** Listening and library stats (requires server `stats` capability). */
+    @GET("api/stats")
+    suspend fun stats(@Query("period") period: String? = null): JsonObject
+
     // Playlist Monitor (read routes work with paired Client tokens; write routes require User/Admin session or auth disabled).
     @GET("api/monitor/playlists")
     suspend fun monitorWatches(): List<MonitorWatchDto>

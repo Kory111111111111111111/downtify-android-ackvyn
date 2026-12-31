@@ -12,6 +12,9 @@ import com.henriquesebastiao.downtify.core.network.dto.DiscoverRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import retrofit2.HttpException
 
 /**
@@ -25,14 +28,33 @@ class DiscoverRepository @Inject constructor(
     private val apis: ApiFactory,
     private val library: LibraryRepository,
 ) {
+    private val mutableArtists = MutableStateFlow<DiscoverArtists?>(null)
+    val cachedArtists: StateFlow<DiscoverArtists?> = mutableArtists.asStateFlow()
+
+    private val mutableCollections = MutableStateFlow<DiscoverCollections?>(null)
+    val cachedCollections: StateFlow<DiscoverCollections?> = mutableCollections.asStateFlow()
+
+    /** Warms the in-memory cache asynchronously in the background so Discover opens instantly. */
+    suspend fun preload() {
+        if (seeds().isEmpty()) return
+        if (mutableArtists.value == null) {
+            artists()
+        }
+        if (mutableArtists.value != null && mutableCollections.value == null) {
+            collections()
+        }
+    }
+
     /** Suggested artists, best first. Empty until the library is synced. */
     suspend fun artists(): ServerResult<DiscoverArtists> {
         val seeds = seeds()
         if (seeds.isEmpty()) return ServerResult.Ok(DiscoverArtists(emptyList(), partial = false))
-        return callServer(sessions, apis, patient = true) { api ->
+        val result = callServer(sessions, apis, patient = true) { api ->
             val answer = api.discover(DiscoverRequest.of(seeds))
             DiscoverArtists(answer.artists.filter { it.name.isNotBlank() }.map { it.toModel() }, answer.partial)
         }
+        if (result is ServerResult.Ok) mutableArtists.value = result.value
+        return result
     }
 
     /** Albums and playlists built on the suggestions; asked after [artists], which the server reuses. */
@@ -44,7 +66,7 @@ class DiscoverRepository @Inject constructor(
             )
         }
         val albums = library.library.value?.albums?.let(DiscoverInput::albumKeys).orEmpty()
-        return callServer(sessions, apis, patient = true) { api ->
+        val result = callServer(sessions, apis, patient = true) { api ->
             val answer = api.discoverCollections(DiscoverRequest.of(seeds, albums))
             DiscoverCollections(
                 albums = answer.albums.map { it.toModel() },
@@ -54,6 +76,8 @@ class DiscoverRepository @Inject constructor(
                 partial = answer.partial,
             )
         }
+        if (result is ServerResult.Ok) mutableCollections.value = result.value
+        return result
     }
 
     /** "Not interested": never suggest [name] again. */

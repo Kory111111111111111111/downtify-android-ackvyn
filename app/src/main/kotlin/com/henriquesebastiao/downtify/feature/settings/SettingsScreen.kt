@@ -74,6 +74,7 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.settings.AppIcon
+import com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle
 import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.data.settings.CastEngine
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
@@ -104,6 +105,7 @@ import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.RowAction
 import com.henriquesebastiao.downtify.ui.common.chooseClientCertificate
+import com.henriquesebastiao.downtify.update.ReleaseHistoryState
 import com.henriquesebastiao.downtify.update.ReleaseInfo
 import com.henriquesebastiao.downtify.update.UpdateState
 import java.io.File
@@ -164,6 +166,8 @@ fun SettingsRoute(
             onSwipeGesturesEnabled = viewModel::setSwipeGesturesEnabled,
             onSwipeRightAction = viewModel::setSwipeRightAction,
             onSwipeLeftAction = viewModel::setSwipeLeftAction,
+            onPlayerArtworkStyle = viewModel::setPlayerArtworkStyle,
+            onVinylWearEnabled = viewModel::setVinylWearEnabled,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
@@ -187,6 +191,7 @@ fun SettingsRoute(
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, state.baseUrl.toUri())) }
             },
             onCheckForUpdates = viewModel::checkForUpdates,
+            onLoadReleaseHistory = viewModel::loadReleaseHistory,
             onDownloadUpdate = { release ->
                 autoInstallOnReady = true
                 viewModel.downloadUpdate(release)
@@ -224,6 +229,7 @@ data class SettingsActions(
     val onUnpair: () -> Unit = {},
     val onOpenWeb: () -> Unit = {},
     val onCheckForUpdates: () -> Unit = {},
+    val onLoadReleaseHistory: () -> Unit = {},
     val onDownloadUpdate: (ReleaseInfo) -> Unit = {},
     val onInstallUpdate: (File) -> Unit = {},
     val onAutoCheckUpdates: (Boolean) -> Unit = {},
@@ -232,6 +238,8 @@ data class SettingsActions(
     val onSwipeGesturesEnabled: (Boolean) -> Unit = {},
     val onSwipeRightAction: (TrackSwipeAction) -> Unit = {},
     val onSwipeLeftAction: (TrackSwipeAction) -> Unit = {},
+    val onPlayerArtworkStyle: (PlayerArtworkStyle) -> Unit = {},
+    val onVinylWearEnabled: (Boolean) -> Unit = {},
 )
 
 private enum class SettingsDialog {
@@ -244,10 +252,12 @@ private enum class SettingsDialog {
     ClientCertificate,
     Unpair,
     UpdateAvailable,
+    VersionHistory,
     CastEngine,
     AppIcon,
     SwipeRight,
     SwipeLeft,
+    PlayerArtwork,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -388,6 +398,22 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             onDismiss = { dialog = null },
         )
 
+        SettingsDialog.PlayerArtwork -> ChoiceDialog(
+            title = stringResource(R.string.settings_player_artwork),
+            options = PlayerArtworkStyle.entries,
+            selected = state.settings.playerArtworkStyle,
+            label = {
+                stringResource(
+                    when (it) {
+                        PlayerArtworkStyle.Cover -> R.string.settings_player_artwork_cover
+                        PlayerArtworkStyle.Vinyl -> R.string.settings_player_artwork_vinyl
+                    },
+                )
+            },
+            onSelect = actions.onPlayerArtworkStyle,
+            onDismiss = { dialog = null },
+        )
+
         SettingsDialog.OfflineLimit -> ChoiceDialog(
             title = stringResource(R.string.settings_offline_limit),
             options = UserSettings.OFFLINE_LIMITS,
@@ -420,6 +446,12 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                 )
             }
         }
+
+        SettingsDialog.VersionHistory -> VersionHistoryDialog(
+            history = state.releaseHistory,
+            onRetry = actions.onLoadReleaseHistory,
+            onDismiss = { dialog = null },
+        )
 
         SettingsDialog.CastEngine -> ChoiceDialog(
             title = stringResource(R.string.settings_cast_engine),
@@ -815,6 +847,28 @@ private fun appearanceRows(
     )
     add(
         GroupedRow(
+            title = stringResource(R.string.settings_player_artwork),
+            summary = stringResource(
+                when (state.settings.playerArtworkStyle) {
+                    PlayerArtworkStyle.Cover -> R.string.settings_player_artwork_cover
+                    PlayerArtworkStyle.Vinyl -> R.string.settings_player_artwork_vinyl
+                },
+            ),
+            icon = DowntifyIcons.Album,
+            action = RowAction.Click({ open(SettingsDialog.PlayerArtwork) }),
+        ),
+    )
+    add(
+        GroupedRow(
+            title = stringResource(R.string.settings_vinyl_wear),
+            summary = stringResource(R.string.settings_vinyl_wear_summary),
+            icon = DowntifyIcons.History,
+            action = RowAction.Toggle(state.settings.vinylWearEnabled, actions.onVinylWearEnabled),
+            enabled = state.settings.playerArtworkStyle == PlayerArtworkStyle.Vinyl,
+        ),
+    )
+    add(
+        GroupedRow(
             title = stringResource(R.string.settings_floating_nav_bar),
             summary = stringResource(R.string.settings_floating_nav_bar_body),
             icon = DowntifyIcons.FloatingBar,
@@ -1050,6 +1104,15 @@ private fun updateRows(
             icon = DowntifyIcons.Refresh,
             action = RowAction.Toggle(state.settings.autoCheckUpdates, actions.onAutoCheckUpdates),
         ),
+        GroupedRow(
+            title = stringResource(R.string.settings_version_history),
+            summary = stringResource(R.string.settings_version_history_summary),
+            icon = DowntifyIcons.History,
+            action = RowAction.Click({
+                actions.onLoadReleaseHistory()
+                openDialog(SettingsDialog.VersionHistory)
+            }),
+        ),
     )
 }
 
@@ -1104,6 +1167,93 @@ private fun UpdateAvailableDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun VersionHistoryDialog(
+    history: ReleaseHistoryState,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_version_history)) },
+        text = {
+            when (history) {
+                ReleaseHistoryState.Idle,
+                ReleaseHistoryState.Loading,
+                -> Box(
+                    Modifier.fillMaxWidth().padding(vertical = Spacing.xl),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.settings_update_checking),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                ReleaseHistoryState.Error -> Column(
+                    Modifier.fillMaxWidth().padding(vertical = Spacing.md),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_version_history_error),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(R.string.action_retry))
+                    }
+                }
+
+                is ReleaseHistoryState.Loaded -> {
+                    if (history.releases.isEmpty()) {
+                        Text(
+                            stringResource(R.string.settings_update_no_notes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                        ) {
+                            history.releases.forEachIndexed { index, release ->
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                    Text(
+                                        release.tagName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    val rawNotes = release.releaseNotes.ifBlank {
+                                        stringResource(R.string.settings_update_no_notes)
+                                    }
+                                    Text(
+                                        renderMarkdownNotes(
+                                            raw = rawNotes,
+                                            codeBackground = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            headingColor = MaterialTheme.colorScheme.onSurface,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                if (index < history.releases.lastIndex) {
+                                    androidx.compose.material3.HorizontalDivider()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
             }
         },
     )

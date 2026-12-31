@@ -1,6 +1,9 @@
 package com.henriquesebastiao.downtify.core.network
 
 import com.henriquesebastiao.downtify.core.model.CatalogSource
+import com.henriquesebastiao.downtify.core.model.ChartArtist
+import com.henriquesebastiao.downtify.core.model.ChartPlaylist
+import com.henriquesebastiao.downtify.core.model.DiscoverChart
 import com.henriquesebastiao.downtify.core.model.LinkKind
 import com.henriquesebastiao.downtify.core.model.RemoteAlbum
 import com.henriquesebastiao.downtify.core.model.RemoteSong
@@ -86,6 +89,47 @@ object CatalogJson {
 
     /** `GET /api/similar/tracks`: downloadable rows under `tracks`. */
     fun similarTracks(obj: JsonObject): List<RemoteSong> = (obj["tracks"] as? JsonArray)?.let(::songs).orEmpty()
+
+    /** `GET /api/discover/chart`: Deezer global chart across tracks, albums, artists and playlists. */
+    fun chart(obj: JsonObject): DiscoverChart = DiscoverChart(
+        tracks = (obj["tracks"] as? JsonArray)?.let(::songs).orEmpty(),
+        albums = (obj["albums"] as? JsonArray)?.let(::albums).orEmpty(),
+        artists = (obj["artists"] as? JsonArray)?.let(::chartArtists).orEmpty(),
+        playlists = (obj["playlists"] as? JsonArray)?.let(::chartPlaylists).orEmpty(),
+    )
+
+    private fun chartArtists(array: JsonArray): List<ChartArtist> =
+        array.mapIndexedNotNull { index, el ->
+            val obj = el as? JsonObject ?: return@mapIndexedNotNull null
+            val name = obj.string("name").ifBlank { return@mapIndexedNotNull null }
+            val url = obj.string("url").ifBlank { obj.string("link") }
+            ChartArtist(
+                id = obj.string("id").ifBlank { obj.string("artist_id") }.ifBlank { url.ifBlank { name } },
+                name = name,
+                imageUrl = obj.string("picture_url").ifBlank {
+                    obj.string("image_url").ifBlank { obj.string("cover_url") }
+                },
+                url = url,
+                position = obj.number("position")?.toInt() ?: (index + 1),
+            )
+        }
+
+    private fun chartPlaylists(array: JsonArray): List<ChartPlaylist> =
+        array.mapIndexedNotNull { index, el ->
+            val obj = el as? JsonObject ?: return@mapIndexedNotNull null
+            val title = obj.string("title").ifBlank { obj.string("name") }
+            if (title.isBlank()) return@mapIndexedNotNull null
+            val url = obj.string("url").ifBlank { obj.string("link") }
+            ChartPlaylist(
+                id = obj.string("id").ifBlank { obj.string("playlist_id") }.ifBlank { url.ifBlank { title } },
+                title = title,
+                creator = obj.string("creator").ifBlank { obj.string("user") },
+                coverUrl = obj.string("cover_url").ifBlank { obj.string("picture_url") },
+                url = url,
+                trackCount = obj.number("nb_tracks")?.toInt() ?: obj.number("track_count")?.toInt() ?: 0,
+                position = obj.number("position")?.toInt() ?: (index + 1),
+            )
+        }
 
     fun jobs(array: JsonArray): List<ServerJob> = array.mapNotNull { (it as? JsonObject)?.let(::job) }
 

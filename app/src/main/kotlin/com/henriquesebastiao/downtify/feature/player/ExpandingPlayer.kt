@@ -31,9 +31,11 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.toSize
+import com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
+import com.henriquesebastiao.downtify.ui.common.LocalPlayerArtworkStyle
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -77,7 +79,11 @@ fun ExpandingPlayer(
         val window = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         SideEffect { expansion.fallbackTravel = window.height }
         val morph = remember(expansion, window, bottomCorner) { Morph(expansion, window, bottomCorner) }
-        val flying by remember(morph) { derivedStateOf { expansion.moving && morph.miniCover() != null } }
+        val isVinyl = LocalPlayerArtworkStyle.current == PlayerArtworkStyle.Vinyl
+        // In vinyl mode, skip the rectangular flying cover so the circular vinyl record scales smoothly.
+        val flying by remember(morph, isVinyl) {
+            derivedStateOf { !isVinyl && expansion.moving && morph.miniCover() != null }
+        }
         val coverHidden = if (flying && (smallReady || largeReady)) Modifier.alpha(0f) else Modifier
 
         CoverTheme(coverUrl) {

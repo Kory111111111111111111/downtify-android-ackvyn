@@ -14,10 +14,12 @@ import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.RecentContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 enum class ServerStatus { Streaming, Syncing, Unreachable, DifferentServer }
 
@@ -44,12 +46,22 @@ class HomeViewModel @Inject constructor(
     private val sync: SyncCoordinator,
 ) : ViewModel() {
 
+    private val manualRefresh = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            library.syncStatus.collect { status ->
+                if (status != SyncStatus.Syncing) manualRefresh.value = false
+            }
+        }
+    }
+
     val uiState: StateFlow<HomeUiState> = combine(
         combine(library.library, library.likedIds, library.playlists, ::Triple),
         recents.recents(RECENT_CONTEXT_LIMIT),
-        library.syncStatus,
+        combine(library.syncStatus, manualRefresh, ::Pair),
         combine(server.connection, server.session, server.serverInfo, ::Triple),
-    ) { (snapshot, likedIds, playlists), recentList, syncStatus, (connection, session, info) ->
+    ) { (snapshot, likedIds, playlists), recentList, (syncStatus, userPulled), (connection, session, info) ->
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
         val jump = recentList.ifEmpty {
             buildList {
@@ -71,7 +83,7 @@ class HomeViewModel @Inject constructor(
             jumpBackIn = jump.take(RECENT_CONTEXT_LIMIT),
             recentlyAdded = newest.take(RECENTLY_ADDED_SIZE),
             favoritePlaylists = playlists.filter { it.favorite && !it.liked }.sortedBy { it.title.lowercase() },
-            refreshing = syncStatus == SyncStatus.Syncing,
+            refreshing = userPulled && syncStatus == SyncStatus.Syncing,
             libraryEmpty = snapshot?.isEmpty == true,
             showDiscover = info?.capabilities?.discover == true,
             showPodcasts = info?.capabilities?.podcasts == true,
@@ -79,7 +91,10 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
     /** Pull to refresh: the server rescans its folder, then the app syncs. */
-    fun refresh() = sync.requestSync(refresh = true)
+    fun refresh() {
+        manualRefresh.value = true
+        sync.requestSync(refresh = true)
+    }
 
     private companion object {
         const val JUMP_BACK_IN_SIZE = 6

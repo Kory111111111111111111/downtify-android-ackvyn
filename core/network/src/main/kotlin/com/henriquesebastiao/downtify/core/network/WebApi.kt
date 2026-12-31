@@ -87,6 +87,10 @@ interface WebApi {
     @POST("api/discover/collections")
     suspend fun discoverCollections(@Body body: DiscoverRequest): DiscoverCollectionsDto
 
+    /** Deezer's global chart (tracks, albums, artists, playlists). Needs no key. */
+    @GET("api/discover/chart")
+    suspend fun discoverChart(): JsonObject
+
     @POST("api/discover/blocked")
     suspend fun blockArtist(@Body body: BlockArtistRequest): Response<Unit>
 

@@ -21,6 +21,11 @@ class CatalogTest {
             "https://www.youtube.com/@someone",
             "https://youtu.be/dQw4w9WgXcQ",
             "  https://youtu.be/dQw4w9WgXcQ  ",
+            "https://www.deezer.com/track/3135556",
+            "https://www.deezer.com/en/album/302127",
+            "https://www.deezer.com/us/playlist/908622995",
+            "https://www.deezer.com/artist/27",
+            "https://link.deezer.com/s/31abc",
         ).forEach { assertTrue(it, CatalogLinks.isLink(it)) }
     }
 
@@ -41,7 +46,9 @@ class CatalogTest {
     fun playlistLinks() {
         assertTrue(CatalogLinks.isPlaylist("https://open.spotify.com/playlist/37i9"))
         assertTrue(CatalogLinks.isPlaylist("https://music.youtube.com/playlist?list=PL1"))
+        assertTrue(CatalogLinks.isPlaylist("https://www.deezer.com/en/playlist/908622995"))
         assertFalse(CatalogLinks.isPlaylist("https://open.spotify.com/album/1DF"))
+        assertFalse(CatalogLinks.isPlaylist("https://www.deezer.com/album/302127"))
     }
 
     private fun job(id: String, album: String, status: ServerJobStatus) =
@@ -82,7 +89,8 @@ class CatalogTest {
     fun sourcesFromTheWire() {
         assertEquals(CatalogSource.Spotify, CatalogSource.of("spotify"))
         assertEquals(CatalogSource.YouTube, CatalogSource.of("youtube"))
+        assertEquals(CatalogSource.Deezer, CatalogSource.of("deezer"))
         assertEquals(CatalogSource.TextSearch, CatalogSource.of("text_search"))
-        assertEquals(CatalogSource.Other, CatalogSource.of("deezer"))
+        assertEquals(CatalogSource.Other, CatalogSource.of("tidal"))
     }
 }

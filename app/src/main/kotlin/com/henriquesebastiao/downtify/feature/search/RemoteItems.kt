@@ -270,6 +270,8 @@ private fun SourceLabel(source: CatalogSource) {
 
         CatalogSource.YouTube -> SourceBadge(stringResource(R.string.search_source_youtube), SourceBrand.YouTube, gap)
 
+        CatalogSource.Deezer -> SourceBadge("Deezer", SourceBrand.Neutral, gap)
+
         CatalogSource.TextSearch -> SourceBadge(
             stringResource(R.string.search_source_soulseek),
             SourceBrand.Neutral,

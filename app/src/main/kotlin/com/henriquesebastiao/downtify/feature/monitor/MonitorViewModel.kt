@@ -1,28 +1,21 @@
 package com.henriquesebastiao.downtify.feature.monitor
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.henriquesebastiao.downtify.core.network.ApiFactory
-import com.henriquesebastiao.downtify.core.network.dto.MonitorCreateRequest
-import com.henriquesebastiao.downtify.core.network.dto.MonitorPatchRequest
-import com.henriquesebastiao.downtify.core.network.dto.MonitorWatchDto
-import com.henriquesebastiao.downtify.core.network.dto.MonitorWatchProgressDto
-import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import com.henriquesebastiao.downtify.core.data.ServerResult
+import com.henriquesebastiao.downtify.core.data.monitor.MonitorRepository
+import com.henriquesebastiao.downtify.core.data.session.ServerRepository
+import com.henriquesebastiao.downtify.core.model.MonitorWatchItem
+import com.henriquesebastiao.downtify.core.model.MonitorWatchKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import retrofit2.HttpException
 
-data class MonitorWatchItem(
-    val watch: MonitorWatchDto,
-    val progress: MonitorWatchProgressDto? = null,
-)
+enum class MonitorTab { Playlists, Artists }
 
 enum class MonitorMessage {
     None,
@@ -32,6 +25,7 @@ enum class MonitorMessage {
     InvalidUrl,
     CheckTriggered,
     WatchAdded,
+    WatchUpdated,
     WatchRemoved,
 }
 
@@ -40,150 +34,161 @@ data class MonitorUiState(
     val refreshing: Boolean = false,
     val busyWatchId: Int? = null,
     val adding: Boolean = false,
+    val tab: MonitorTab = MonitorTab.Playlists,
     val watches: List<MonitorWatchItem> = emptyList(),
     val message: MonitorMessage = MonitorMessage.None,
-    val readOnlyBanner: Boolean = false,
+    val capabilityEnabled: Boolean = false,
+    val writeBlockedByServer: Boolean = false,
     val baseUrl: String = "",
-)
+) {
+    /** Write controls stay hidden unless the server advertises `capabilities.monitor` and hasn't rejected writes. */
+    val canWrite: Boolean get() = capabilityEnabled && !writeBlockedByServer
+
+    val filteredWatches: List<MonitorWatchItem>
+        get() = when (tab) {
+            MonitorTab.Playlists -> watches.filter { it.watch.kind != MonitorWatchKind.Artist }
+            MonitorTab.Artists -> watches.filter { it.watch.kind == MonitorWatchKind.Artist }
+        }
+}
 
 @HiltViewModel
 class MonitorViewModel @Inject constructor(
-    private val sessions: SessionStore,
-    private val apis: ApiFactory,
+    private val repository: MonitorRepository,
+    private val server: ServerRepository,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(MonitorUiState(baseUrl = sessions.current?.baseUrl.orEmpty()))
+    private val _state = MutableStateFlow(
+        MonitorUiState(
+            capabilityEnabled = server.serverInfo.value?.capabilities?.monitor == true,
+            baseUrl = server.session.value?.baseUrl.orEmpty(),
+        ),
+    )
     val state: StateFlow<MonitorUiState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            server.serverInfo.collect { info ->
+                _state.update { it.copy(capabilityEnabled = info?.capabilities?.monitor == true) }
+            }
+        }
         refresh(initial = true)
     }
 
+    fun selectTab(tab: MonitorTab) {
+        _state.update { it.copy(tab = tab) }
+    }
+
     fun refresh(initial: Boolean = false) {
-        val session = sessions.current ?: run {
-            _state.update { it.copy(loading = false, refreshing = false, message = MonitorMessage.LoadFailed) }
-            return
-        }
         viewModelScope.launch {
             _state.update {
                 it.copy(
                     loading = initial,
                     refreshing = !initial,
-                    baseUrl = session.baseUrl,
+                    baseUrl = server.session.value?.baseUrl.orEmpty(),
                     message = if (initial) MonitorMessage.None else it.message,
                 )
             }
-            try {
-                val api = apis.create(session.baseUrl)
-                val watches = api.monitorWatches()
-                val progressById = runCatching { api.monitorProgress().watches.associateBy { it.id } }
-                    .getOrDefault(emptyMap())
-                val items = watches.map { MonitorWatchItem(it, progressById[it.id]) }
-                _state.update {
+            when (val result = repository.watches()) {
+                is ServerResult.Ok -> _state.update {
                     it.copy(
                         loading = false,
                         refreshing = false,
-                        watches = items,
+                        watches = result.value,
                         message = if (it.message == MonitorMessage.LoadFailed) MonitorMessage.None else it.message,
                     )
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to load monitor watches", e)
-                _state.update { it.copy(loading = false, refreshing = false, message = MonitorMessage.LoadFailed) }
+
+                is ServerResult.Failed,
+                ServerResult.Unreachable,
+                -> _state.update {
+                    it.copy(loading = false, refreshing = false, message = MonitorMessage.LoadFailed)
+                }
             }
         }
     }
 
     fun toggleEnabled(item: MonitorWatchItem) {
-        val session = sessions.current ?: return
+        if (!_state.value.canWrite) return
         viewModelScope.launch {
             _state.update { it.copy(busyWatchId = item.watch.id, message = MonitorMessage.None) }
-            try {
-                val api = apis.create(session.baseUrl)
-                api.updateMonitorWatch(item.watch.id, MonitorPatchRequest(enabled = !item.watch.enabled))
-                refresh(initial = false)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: HttpException) {
-                handleWriteError(e)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to toggle watch", e)
-                _state.update { it.copy(message = MonitorMessage.ActionFailed) }
-            } finally {
-                _state.update { it.copy(busyWatchId = null) }
+            when (val result = repository.setEnabled(item.watch.id, !item.watch.enabled)) {
+                is ServerResult.Ok -> refresh(initial = false)
+                is ServerResult.Failed -> handleWriteFailure(result.status)
+                ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
             }
+            _state.update { it.copy(busyWatchId = null) }
+        }
+    }
+
+    fun updateInterval(item: MonitorWatchItem, intervalMinutes: Int) {
+        if (!_state.value.canWrite) return
+        viewModelScope.launch {
+            _state.update { it.copy(busyWatchId = item.watch.id, message = MonitorMessage.None) }
+            when (val result = repository.setInterval(item.watch.id, intervalMinutes)) {
+                is ServerResult.Ok -> {
+                    _state.update { it.copy(message = MonitorMessage.WatchUpdated) }
+                    refresh(initial = false)
+                }
+
+                is ServerResult.Failed -> handleWriteFailure(result.status)
+                ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
+            }
+            _state.update { it.copy(busyWatchId = null) }
         }
     }
 
     fun checkNow(item: MonitorWatchItem) {
-        val session = sessions.current ?: return
+        if (!_state.value.canWrite) return
         viewModelScope.launch {
             _state.update { it.copy(busyWatchId = item.watch.id, message = MonitorMessage.None) }
-            try {
-                val api = apis.create(session.baseUrl)
-                api.checkMonitorWatch(item.watch.id)
-                _state.update { it.copy(message = MonitorMessage.CheckTriggered) }
-                refresh(initial = false)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: HttpException) {
-                handleWriteError(e)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to trigger watch check", e)
-                _state.update { it.copy(message = MonitorMessage.ActionFailed) }
-            } finally {
-                _state.update { it.copy(busyWatchId = null) }
+            when (val result = repository.checkNow(item.watch.id)) {
+                is ServerResult.Ok -> {
+                    _state.update { it.copy(message = MonitorMessage.CheckTriggered) }
+                    refresh(initial = false)
+                }
+
+                is ServerResult.Failed -> handleWriteFailure(result.status)
+                ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
             }
+            _state.update { it.copy(busyWatchId = null) }
         }
     }
 
     fun deleteWatch(item: MonitorWatchItem) {
-        val session = sessions.current ?: return
+        if (!_state.value.canWrite) return
         viewModelScope.launch {
             _state.update { it.copy(busyWatchId = item.watch.id, message = MonitorMessage.None) }
-            try {
-                val api = apis.create(session.baseUrl)
-                api.deleteMonitorWatch(item.watch.id)
-                _state.update { it.copy(message = MonitorMessage.WatchRemoved) }
-                refresh(initial = false)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: HttpException) {
-                handleWriteError(e)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to delete watch", e)
-                _state.update { it.copy(message = MonitorMessage.ActionFailed) }
-            } finally {
-                _state.update { it.copy(busyWatchId = null) }
+            when (val result = repository.delete(item.watch.id)) {
+                is ServerResult.Ok -> {
+                    _state.update { it.copy(message = MonitorMessage.WatchRemoved) }
+                    refresh(initial = false)
+                }
+
+                is ServerResult.Failed -> handleWriteFailure(result.status)
+                ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
             }
+            _state.update { it.copy(busyWatchId = null) }
         }
     }
 
     fun addWatch(rawUrl: String, intervalMinutes: Int = 60) {
+        if (!_state.value.canWrite) return
         val url = rawUrl.trim()
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             _state.update { it.copy(message = MonitorMessage.InvalidUrl) }
             return
         }
-        val session = sessions.current ?: return
         viewModelScope.launch {
             _state.update { it.copy(adding = true, message = MonitorMessage.None) }
-            try {
-                val api = apis.create(session.baseUrl)
-                api.createMonitorWatch(MonitorCreateRequest(url = url, intervalMinutes = intervalMinutes.coerceAtLeast(1)))
-                _state.update { it.copy(message = MonitorMessage.WatchAdded) }
-                refresh(initial = false)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: HttpException) {
-                handleWriteError(e)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to add watch", e)
-                _state.update { it.copy(message = MonitorMessage.ActionFailed) }
-            } finally {
-                _state.update { it.copy(adding = false) }
+            when (val result = repository.create(url, intervalMinutes)) {
+                is ServerResult.Ok -> {
+                    _state.update { it.copy(message = MonitorMessage.WatchAdded) }
+                    refresh(initial = false)
+                }
+
+                is ServerResult.Failed -> handleWriteFailure(result.status)
+                ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
             }
+            _state.update { it.copy(adding = false) }
         }
     }
 
@@ -191,18 +196,13 @@ class MonitorViewModel @Inject constructor(
         _state.update { it.copy(message = MonitorMessage.None) }
     }
 
-    private fun handleWriteError(e: HttpException) {
-        val authBlocked = e.code() == 401 || e.code() == 403
-        Log.w(TAG, "Monitor write failed with HTTP ${e.code()}")
+    private fun handleWriteFailure(status: Int?) {
+        val authBlocked = status == 401 || status == 403
         _state.update {
             it.copy(
-                readOnlyBanner = it.readOnlyBanner || authBlocked,
+                writeBlockedByServer = it.writeBlockedByServer || authBlocked,
                 message = if (authBlocked) MonitorMessage.WebSessionRequired else MonitorMessage.ActionFailed,
             )
         }
-    }
-
-    private companion object {
-        const val TAG = "MonitorViewModel"
     }
 }

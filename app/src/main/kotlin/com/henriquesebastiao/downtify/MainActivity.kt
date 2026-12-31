@@ -20,13 +20,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.AppFont
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.ui.DowntifyApp
+import com.henriquesebastiao.downtify.ui.common.LocalPlayerArtworkStyle
 import com.henriquesebastiao.downtify.ui.common.LocalTrackSwipeActions
+import com.henriquesebastiao.downtify.ui.common.LocalVinylWearEnabled
 import com.henriquesebastiao.downtify.ui.common.TrackSwipePrefs
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -110,7 +113,11 @@ class MainActivity : ComponentActivity() {
                     right = settings?.swipeRightAction ?: TrackSwipeAction.AddToQueue,
                     left = settings?.swipeLeftAction ?: TrackSwipeAction.ToggleLike,
                 )
-                CompositionLocalProvider(LocalTrackSwipeActions provides swipePrefs) {
+                CompositionLocalProvider(
+                    LocalTrackSwipeActions provides swipePrefs,
+                    LocalPlayerArtworkStyle provides (settings?.playerArtworkStyle ?: PlayerArtworkStyle.Cover),
+                    LocalVinylWearEnabled provides (settings?.vinylWearEnabled ?: true),
+                ) {
                     DowntifyApp(viewModel = viewModel)
                 }
             }

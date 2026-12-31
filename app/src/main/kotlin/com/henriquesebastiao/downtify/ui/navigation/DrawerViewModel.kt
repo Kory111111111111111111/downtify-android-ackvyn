@@ -13,6 +13,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class DrawerStatusState(
@@ -46,6 +47,10 @@ class DrawerViewModel @Inject constructor(
             syncing = syncStatus is SyncStatus.Syncing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), DrawerStatusState())
+
+    val statsEnabled: StateFlow<Boolean> = server.serverInfo
+        .map { it?.capabilities?.stats == true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), false)
 
     fun refreshSync() = sync.requestSync(refresh = true)
 }

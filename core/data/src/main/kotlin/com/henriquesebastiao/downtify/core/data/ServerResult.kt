@@ -2,6 +2,7 @@ package com.henriquesebastiao.downtify.core.data
 
 import android.util.Log
 import com.henriquesebastiao.downtify.core.network.ApiFactory
+import com.henriquesebastiao.downtify.core.network.DowntifyApi
 import com.henriquesebastiao.downtify.core.network.WebApi
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import java.io.IOException
@@ -31,6 +32,28 @@ internal suspend fun <T> callServer(
 ): ServerResult<T> {
     val session = sessions.current ?: return ServerResult.Unreachable
     val api = if (patient) apis.createWebPatient(session.baseUrl) else apis.createWeb(session.baseUrl)
+    return try {
+        ServerResult.Ok(block(api))
+    } catch (e: HttpException) {
+        Log.w(TAG, "Server answered ${e.code()}")
+        ServerResult.Failed(e.code())
+    } catch (e: SerializationException) {
+        Log.w(TAG, "Unexpected answer", e)
+        ServerResult.Failed(null)
+    } catch (e: IOException) {
+        Log.d(TAG, "Server unreachable", e)
+        ServerResult.Unreachable
+    }
+}
+
+/** Runs [block] against the paired server's main [DowntifyApi] (`/api/v1/…`, `/api/monitor/…`, `/api/stats`). */
+internal suspend fun <T> callDowntifyApi(
+    sessions: SessionStore,
+    apis: ApiFactory,
+    block: suspend (DowntifyApi) -> T,
+): ServerResult<T> {
+    val session = sessions.current ?: return ServerResult.Unreachable
+    val api = apis.create(session.baseUrl)
     return try {
         ServerResult.Ok(block(api))
     } catch (e: HttpException) {

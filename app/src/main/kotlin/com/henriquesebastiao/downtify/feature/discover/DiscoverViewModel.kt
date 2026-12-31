@@ -100,7 +100,36 @@ class DiscoverViewModel @Inject constructor(
     private var loading: Job? = null
 
     init {
-        load()
+        val cachedArtists = discover.cachedArtists.value
+        val cachedCollections = discover.cachedCollections.value
+        if (cachedArtists != null) {
+            state.value = DiscoverUiState(
+                loading = false,
+                artists = cachedCollections?.let {
+                    DiscoverInput.withLinks(cachedArtists.artists, it.artistUrls)
+                } ?: cachedArtists.artists,
+                partial = cachedArtists.partial || cachedCollections?.partial == true,
+                collections = cachedCollections,
+                collectionsLoading = cachedCollections == null,
+            )
+            if (cachedCollections == null) {
+                viewModelScope.launch {
+                    val found = (discover.collections() as? ServerResult.Ok)?.value
+                    state.update { current ->
+                        current.copy(
+                            collections = found ?: current.collections,
+                            artists = found?.let {
+                                DiscoverInput.withLinks(current.artists, it.artistUrls)
+                            } ?: current.artists,
+                            partial = current.partial || found?.partial == true,
+                            collectionsLoading = false,
+                        )
+                    }
+                }
+            }
+        } else {
+            load()
+        }
     }
 
     /** Asks again (the server re-ranks with the latest library, likes and listens). */
