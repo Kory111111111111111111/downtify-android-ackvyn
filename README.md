@@ -24,9 +24,12 @@ The **ACKVYN** edition of the Android client for [Downtify](https://github.com/h
 
 ## Screenshots
 
-<img width="30%" vspace="20" src="https://github.com/user-attachments/assets/dd1fc199-a8d1-454b-84c6-3fbb96822c7a" />
-<img width="30%" vspace="20" src="https://github.com/user-attachments/assets/8ea1042a-a4dc-416d-9752-8939f55741e4" />
-<img width="30%" vspace="20" src="https://github.com/user-attachments/assets/c86efa10-362d-4794-a19a-a5097a0fc084" />
+<p align="center">
+  <img width="23%" src="docs/screenshots/home.png" alt="Home screen" />
+  <img width="23%" src="docs/screenshots/library.png" alt="Library playlists" />
+  <img width="23%" src="docs/screenshots/now-playing.png" alt="Now Playing" />
+  <img width="23%" src="docs/screenshots/drawer.png" alt="Side drawer" />
+</p>
 
 # Download
 
