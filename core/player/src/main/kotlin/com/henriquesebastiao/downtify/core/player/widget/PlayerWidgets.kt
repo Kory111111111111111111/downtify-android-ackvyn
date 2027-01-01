@@ -25,8 +25,10 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.henriquesebastiao.downtify.core.model.EpisodeIds
 import com.henriquesebastiao.downtify.core.model.StreamIds
+import com.henriquesebastiao.downtify.core.player.MediaItems
 import com.henriquesebastiao.downtify.core.player.PlaybackService
 import com.henriquesebastiao.downtify.core.player.R
+import com.henriquesebastiao.downtify.core.player.SessionArtworkCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -97,10 +99,13 @@ class WidgetPlaybackTracker(
     private val context: Context,
     private val player: Player,
     private val likedIds: StateFlow<Collection<String>> = MutableStateFlow(emptyList()),
+    private val artworkCache: SessionArtworkCache? = null,
 ) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var progressJob: Job? = null
     private var likesJob: Job? = null
+    private var artworkJob: Job? = null
+    private var artworkJobKey: Pair<String, String>? = null
     private var hadMediaItem = false
 
     fun start() {
@@ -117,6 +122,8 @@ class WidgetPlaybackTracker(
     fun stop() {
         progressJob?.cancel()
         likesJob?.cancel()
+        artworkJob?.cancel()
+        artworkJobKey = null
         scope.cancel()
         player.removeListener(this)
         WidgetRenderer.tracking = false
@@ -178,6 +185,12 @@ class WidgetPlaybackTracker(
             currentMediaId = mediaId,
             storedDurationMs = prefs.getLong(DURATION, 0L),
         )
+        val remoteArtSource = if (resolvedArt == null && mediaId != null && artworkCache != null) {
+            (player.currentMediaItem?.let(MediaItems::originalArtwork) ?: metadata.artworkUri)
+                ?.takeIf { it.scheme in setOf("http", "https") }
+        } else {
+            null
+        }
         val editor = prefs.edit()
             .putString(MEDIA_ID, mediaId)
             .putString(TITLE, resolvedTitle)
@@ -189,11 +202,37 @@ class WidgetPlaybackTracker(
             .putBoolean(LIKED, liked)
             .putLong(POSITION, player.currentPosition.coerceAtLeast(0))
             .putLong(DURATION, durationMs)
-        if (!sameTrack && resolvedArt == null) {
+        if (!sameTrack && resolvedArt == null && remoteArtSource == null) {
             editor.remove(PALETTE_SEED)
         }
         editor.apply()
         WidgetRenderer.refresh(context)
+
+        // While casting (where remote items carry HTTPS cover URLs) or before SessionArtworkTracker
+        // replaces a newly queued local item's URI, fetch/cache the cover into SessionArtworkCache
+        // so the widget always updates with the track's cover art and dynamic album-art colors.
+        if (remoteArtSource != null && mediaId != null && artworkCache != null) {
+            val key = mediaId to remoteArtSource.toString()
+            if (artworkJobKey != key || artworkJob?.isActive != true) {
+                artworkJob?.cancel()
+                artworkJobKey = key
+                artworkJob = scope.launch {
+                    val contentUri = artworkCache.prepare(mediaId, remoteArtSource, allowNetwork = true)
+                    if (player.currentMediaItem?.mediaId != mediaId) return@launch
+                    val artPrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    if (contentUri != null) {
+                        artPrefs.putString(ART, contentUri.toString())
+                    } else {
+                        artPrefs.remove(PALETTE_SEED)
+                    }
+                    artPrefs.apply()
+                    WidgetRenderer.refresh(context)
+                }
+            }
+        } else if (resolvedArt != null) {
+            artworkJob?.cancel()
+            artworkJobKey = null
+        }
     }
 
     private fun cachedText(

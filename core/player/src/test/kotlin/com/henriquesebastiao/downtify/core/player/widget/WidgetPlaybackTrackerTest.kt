@@ -141,6 +141,38 @@ class WidgetPlaybackTrackerTest {
         }
     }
 
+    @Test fun `resolves https artwork uri via artwork cache for casting and uncached tracks`() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences("player_widget", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val contentUri = android.net.Uri.parse("content://${context.packageName}.artwork/owner/hash123")
+        val artworkCache = io.mockk.mockk<com.henriquesebastiao.downtify.core.player.SessionArtworkCache>()
+        io.mockk.coEvery { artworkCache.prepare("track-cast", any(), true) } returns contentUri
+        val player = ExoPlayer.Builder(context).setLooper(Looper.getMainLooper()).build()
+        val tracker = WidgetPlaybackTracker(context, player, artworkCache = artworkCache)
+        try {
+            tracker.start()
+            player.setMediaItem(
+                MediaItem.Builder()
+                    .setMediaId("track-cast")
+                    .setUri("https://example.test/stream")
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle("Cast Song")
+                            .setArtist("Cast Artist")
+                            .setArtworkUri(android.net.Uri.parse("https://example.test/cover?size=600"))
+                            .build(),
+                    )
+                    .build(),
+            )
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(contentUri.toString(), prefs.getString("art", null))
+        } finally {
+            tracker.stop()
+            player.release()
+        }
+    }
+
     @Test fun `duration falls back to metadata or same-track stored value when player duration is unset`() {
         val unset = androidx.media3.common.C.TIME_UNSET
         // Live player duration wins when known.

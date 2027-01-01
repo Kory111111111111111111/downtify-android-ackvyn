@@ -434,7 +434,7 @@ class PlaybackService : MediaLibraryService() {
         stopWhenSignedOut(player)
         removeDeletedLibraryTracks(player)
         // Persist the phone's logical queue, not the remote player's temporarily empty handoff state.
-        widgetTracker = WidgetPlaybackTracker(this, activePlayer, library.likedIds).also { it.start() }
+        widgetTracker = WidgetPlaybackTracker(this, activePlayer, library.likedIds, artwork).also { it.start() }
     }
 
     /**
