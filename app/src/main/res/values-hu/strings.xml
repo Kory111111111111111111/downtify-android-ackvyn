@@ -639,4 +639,68 @@
     <string name="connect_sso_hint">Opens your server\'s SSO sign-in page in the browser. After signing in, open Settings › Apps on the web page to get a pairing code or tap the pair link.</string>
     <string name="settings_swipe_gestures">Swipe gestures</string>
     <string name="settings_swipe_gestures_body">Swipe rows left or right to run quick actions or remove from queue</string>
+
+    <string name="app_name" translatable="false">Downtify</string>
+    <string name="settings_server_version" translatable="false">Downtify %1$s</string>
+    <string name="settings_font_google_sans_flex" translatable="false">Google Sans Flex</string>
+    <string name="donate_buy_me_a_coffee" translatable="false">Buy Me a Coffee</string>
+    <string name="donate_github_sponsors" translatable="false">GitHub Sponsors</string>
+    <string name="license_name" translatable="false">GNU General Public License v3.0</string>
+    <string name="license_spdx" translatable="false">GPL-3.0</string>
+    <string name="nav_charts">Charts</string>
+    <string name="nav_stats">Stats</string>
+    <string name="charts_tab_tracks">Tracks</string>
+    <string name="charts_tab_albums">Albums</string>
+    <string name="charts_tab_artists">Artists</string>
+    <string name="charts_tab_playlists">Playlists</string>
+    <string name="charts_empty_title">No chart data</string>
+    <string name="charts_empty_body">Deezer global charts are currently empty or unavailable.</string>
+    <string name="charts_queued">Queued %1$s</string>
+    <string name="action_download">Download</string>
+    <string name="action_save">Save</string>
+    <string name="stats_period_week">7d</string>
+    <string name="stats_period_month">30d</string>
+    <string name="stats_period_year">1y</string>
+    <string name="stats_period_all">All</string>
+    <string name="stats_empty_title">No stats yet</string>
+    <string name="stats_empty_body">Play some music to see your listening statistics here.</string>
+    <string name="stats_total_plays">Plays</string>
+    <string name="stats_listen_hours">Listening time</string>
+    <string name="stats_top_artists">Top artists</string>
+    <string name="stats_top_tracks">Top tracks</string>
+    <string name="stats_top_albums">Top albums</string>
+    <string name="monitor_tab_playlists">Playlists</string>
+    <string name="monitor_tab_artists">Artists</string>
+    <string name="monitor_edit_interval">Interval</string>
+    <string name="monitor_edit_interval_title">Check interval</string>
+    <string name="monitor_updated">Watch updated on the server.</string>
+    <string name="settings_player_artwork">Now Playing artwork</string>
+    <string name="settings_player_artwork_cover">Album cover</string>
+    <string name="settings_player_artwork_vinyl">Jukebox vinyl record</string>
+    <string name="home_syncing_badge">Syncing with server…</string>
+    <string name="charts_sort_rank">Rank</string>
+    <string name="charts_sort_title">Title</string>
+    <string name="charts_sort_artist">Artist</string>
+    <string name="charts_sort_duration">Duration</string>
+    <string name="charts_sort_year">Year</string>
+    <string name="charts_sort_tracks">Tracks</string>
+    <string name="settings_version_history">Version history</string>
+    <string name="settings_version_history_summary">View release notes for past versions</string>
+    <string name="settings_version_history_error">Could not load version history from GitHub.</string>
+    <string name="settings_vinyl_wear">Vinyl record wear</string>
+    <string name="settings_vinyl_wear_summary">Records slowly show subtle wear marks as you listen to a track more</string>
+    <string name="settings_show_playback_details">Show playback details</string>
+    <string name="settings_show_playback_details_summary">Show streaming source and buffer count on Now Playing</string>
+    <string name="settings_show_lyrics_controls">Show controls in lyrics</string>
+    <string name="settings_show_lyrics_controls_summary">Display play/pause and seek bar over the bottom of lyrics</string>
+    <string name="web_session_title">Sign in to manage</string>
+    <string name="web_session_body">Sign in with your Downtify account once to add/edit Monitor watches and subscribe to podcasts inside the app. Your library and downloads stay intact.</string>
+    <string name="web_session_unlock">Unlock editing</string>
+    <string name="podcasts_find">Find podcast</string>
+    <string name="podcasts_search_hint">Search by name or paste an RSS feed URL</string>
+    <string name="podcasts_subscribe">Subscribe</string>
+    <string name="podcasts_subscribed">Subscribed to %1$s</string>
+    <string name="podcasts_unsubscribe">Unsubscribe</string>
+    <string name="podcasts_search_empty">No podcasts found.</string>
+    <string name="podcasts_search_action">Search</string>
 </resources>

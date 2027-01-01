@@ -141,6 +141,8 @@ object DowntifyIcons {
 
     @DrawableRes val Graphic = R.drawable.ic_graphic_eq
 
+    @DrawableRes val Charts = R.drawable.ic_trending_up
+
     @DrawableRes val Logo = R.drawable.ic_downtify_logo
 
     @DrawableRes val Delete = R.drawable.ic_delete

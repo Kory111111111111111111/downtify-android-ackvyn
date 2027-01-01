@@ -22,21 +22,74 @@ class AuthInterceptor @Inject constructor(private val store: SessionStore) : Int
         if (session == null || request.header(AUTHORIZATION) != null || !belongsTo(request.url, session.baseUrl)) {
             return chain.proceed(request)
         }
-        val response = chain.proceed(
-            request.newBuilder().header(AUTHORIZATION, "Bearer ${session.token}").build(),
-        )
-        // A 401 to a pairing code or a password is about what was typed, not about the token.
-        val signingIn = SIGN_IN_PATHS.any { request.url.encodedPath.endsWith(it) }
+        val path = request.url.encodedPath
+        val signingIn = SIGN_IN_PATHS.any { path.endsWith(it) }
+        val needsWebSession = requiresWebSession(request.method, path)
+        val webCookie = if (needsWebSession) store.currentWebSessionCookie else null
+        val useCookieOnly = webCookie != null && needsWebSession
+
+        val outbound = request.newBuilder().apply {
+            if (useCookieOnly) {
+                header(COOKIE, "$SESSION_COOKIE_NAME=$webCookie")
+            } else {
+                header(AUTHORIZATION, "Bearer ${session.token}")
+            }
+        }.build()
+
+        val response = chain.proceed(outbound)
+
+        // Capture `downtify_session` cookie whenever the server issues one (e.g., `/api/auth/login`).
+        if (signingIn) {
+            extractSessionCookie(response)?.let { store.setWebSessionCookie(it) }
+        }
+
         if (response.code == HTTP_UNAUTHORIZED && !signingIn) {
-            store.onRevoked(session.token)
+            if (useCookieOnly) {
+                // Only the web session cookie expired: keep the paired device token alive.
+                store.clearWebSessionCookie()
+            } else if (!requiresWebSession(request.method, path)) {
+                store.onRevoked(session.token)
+            }
         }
         return response
     }
 
+    private fun extractSessionCookie(response: Response): String? {
+        for (header in response.headers(SET_COOKIE)) {
+            val pair = header.substringBefore(';').trim()
+            if (pair.startsWith("$SESSION_COOKIE_NAME=")) {
+                val value = pair.removePrefix("$SESSION_COOKIE_NAME=").trim()
+                if (value.isNotEmpty() && !value.equals("deleted", ignoreCase = true)) {
+                    return value
+                }
+            }
+        }
+        return null
+    }
+
+    private fun requiresWebSession(method: String, path: String): Boolean {
+        if (path.contains("/api/podcasts/search") ||
+            path.contains("/api/podcasts/subscribe") ||
+            path.contains("/api/podcasts/resolve")
+        ) {
+            return true
+        }
+        if (path.contains("/api/podcasts/shows/") && method != "GET") {
+            return true
+        }
+        if (path.contains("/api/monitor/playlists") && method != "GET") {
+            return true
+        }
+        return false
+    }
+
     companion object {
         const val AUTHORIZATION = "Authorization"
+        private const val COOKIE = "Cookie"
+        private const val SET_COOKIE = "Set-Cookie"
+        private const val SESSION_COOKIE_NAME = "downtify_session"
         private const val HTTP_UNAUTHORIZED = 401
-        private val SIGN_IN_PATHS = listOf("/api/auth/pair", "/api/auth/token")
+        private val SIGN_IN_PATHS = listOf("/api/auth/pair", "/api/auth/token", "/api/auth/login")
 
         /** Whether [url] is on the server at [baseUrl]: same scheme, host and port, under its path. */
         fun belongsTo(url: HttpUrl, baseUrl: String): Boolean {

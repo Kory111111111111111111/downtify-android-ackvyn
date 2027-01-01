@@ -15,6 +15,7 @@ import com.henriquesebastiao.downtify.core.network.NetworkJson
 import com.henriquesebastiao.downtify.core.network.PairingClient
 import com.henriquesebastiao.downtify.core.network.ServerProbe
 import com.henriquesebastiao.downtify.core.network.dto.ServerInfoDto
+import com.henriquesebastiao.downtify.core.network.dto.WebLoginRequest
 import com.henriquesebastiao.downtify.core.network.session.Session
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import com.henriquesebastiao.downtify.core.network.session.SignOutReason
@@ -63,6 +64,7 @@ class ServerRepository @Inject constructor(
     @ApplicationScope scope: CoroutineScope,
 ) {
     val session: StateFlow<Session?> get() = sessions.session
+    val webSessionCookie: StateFlow<String?> get() = sessions.webSessionCookie
     val clientCertificate: StateFlow<String?> get() = sessions.clientCertificate
     val signOutReason: StateFlow<SignOutReason?> get() = sessions.signOutReason
 
@@ -101,8 +103,31 @@ class ServerRepository @Inject constructor(
     }
 
     /** Signs in to the server at [baseUrl] (already checked: [info]) with the account's password. */
-    suspend fun signIn(baseUrl: String, info: ServerInfo, username: String, password: String): PairingClient.Result =
-        adopt(info, pairing.signIn(baseUrl, username, password, deviceName()))
+    suspend fun signIn(baseUrl: String, info: ServerInfo, username: String, password: String): PairingClient.Result {
+        val result = adopt(info, pairing.signIn(baseUrl, username, password, deviceName()))
+        // Best-effort: also obtain a `downtify_session` cookie so USER-tier routes work immediately.
+        if (result is PairingClient.Result.Paired) {
+            runCatching { apis.create(baseUrl).webLogin(WebLoginRequest(username.trim(), password)) }
+        }
+        return result
+    }
+
+    /**
+     * Authenticates via `POST /api/auth/login` to capture a `downtify_session` cookie for
+     * `USER`-tier routes (podcast subscribe/unsubscribe, Monitor writes) without changing the
+     * paired device token.
+     */
+    suspend fun signInWebSession(username: String, password: String): Boolean {
+        val baseUrl = sessions.current?.baseUrl ?: return false
+        return try {
+            val response = apis.create(baseUrl).webLogin(WebLoginRequest(username.trim(), password))
+            response.isSuccessful && sessions.currentWebSessionCookie != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     /** Pairs with the server at [baseUrl] (already checked: [info]) with a code from its web page. */
     suspend fun pair(baseUrl: String, info: ServerInfo, code: String): PairingClient.Result =

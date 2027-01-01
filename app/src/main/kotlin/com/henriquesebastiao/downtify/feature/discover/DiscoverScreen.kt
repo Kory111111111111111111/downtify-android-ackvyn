@@ -136,7 +136,8 @@ fun DiscoverScreen(
             PageHeader(
                 title = stringResource(R.string.discover_title),
                 onBack = onBack,
-                backLabel = stringResource(R.string.action_back),
+                backLabel = stringResource(R.string.action_open_menu),
+                navigationIcon = DowntifyIcons.Menu,
                 scrollBehavior = scrollBehavior,
                 actions = {
                     CircleButton(

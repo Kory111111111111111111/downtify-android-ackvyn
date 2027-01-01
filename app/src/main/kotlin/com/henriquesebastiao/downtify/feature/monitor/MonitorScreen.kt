@@ -64,6 +64,7 @@ import com.henriquesebastiao.downtify.core.model.MonitorWatchItem
 import com.henriquesebastiao.downtify.core.model.MonitorWatchKind
 import com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset
 import com.henriquesebastiao.downtify.ui.common.SkeletonList
+import com.henriquesebastiao.downtify.ui.common.WebSessionLoginDialog
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
@@ -83,6 +84,8 @@ fun MonitorRoute(
         onCheckNow = viewModel::checkNow,
         onDelete = viewModel::deleteWatch,
         onAddWatch = { url, interval -> viewModel.addWatch(url, interval) },
+        onUnlock = { username, password, onOk -> viewModel.signInWebSession(username, password, onOk) },
+        onClearLoginError = viewModel::clearLoginError,
         modifier = modifier,
     )
 }
@@ -99,9 +102,12 @@ fun MonitorScreen(
     onCheckNow: (MonitorWatchItem) -> Unit,
     onDelete: (MonitorWatchItem) -> Unit,
     onAddWatch: (String, Int) -> Unit,
+    onUnlock: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onClearLoginError: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var showLoginDialog by remember { mutableStateOf(false) }
     var editingIntervalItem by remember { mutableStateOf<MonitorWatchItem?>(null) }
     val shown = state.filteredWatches
 
@@ -114,8 +120,8 @@ fun MonitorScreen(
                     title = { Text(stringResource(R.string.nav_monitor)) },
                     navigationIcon = {
                         CircleButton(
-                            DowntifyIcons.Back,
-                            stringResource(R.string.action_back),
+                            DowntifyIcons.Menu,
+                            stringResource(R.string.action_open_menu),
                             onBack,
                             Modifier.padding(start = Spacing.xs),
                         )
@@ -217,6 +223,34 @@ fun MonitorScreen(
                         StatusBanner(state.message)
                     }
                 }
+                if (!state.canWrite) {
+                    item(key = "unlock") {
+                        Surface(
+                            shape = DowntifyShape.Section,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                Text(
+                                    stringResource(R.string.monitor_web_session_required),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = {
+                                    onClearLoginError()
+                                    showLoginDialog = true
+                                }) {
+                                    Text(stringResource(R.string.web_session_unlock))
+                                }
+                            }
+                        }
+                    }
+                }
                 items(shown, key = { it.watch.id }) { item ->
                     WatchCard(
                         item = item,
@@ -252,6 +286,16 @@ fun MonitorScreen(
                 onUpdateInterval(item, minutes)
             },
             onDismiss = { editingIntervalItem = null },
+        )
+    }
+
+    if (showLoginDialog) {
+        WebSessionLoginDialog(
+            busy = state.signingIn,
+            error = state.loginError,
+            initialUsername = state.username,
+            onSubmit = { u, p -> onUnlock(u, p) { showLoginDialog = false } },
+            onDismiss = { showLoginDialog = false },
         )
     }
 }

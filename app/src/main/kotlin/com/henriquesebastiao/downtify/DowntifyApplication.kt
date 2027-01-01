@@ -68,8 +68,8 @@ class DowntifyApplication :
         appScope.launch {
             runCatching { AppIconSwitcher.apply(this@DowntifyApplication, settings.settings.first().appIcon) }
         }
-        // Asynchronously warm Discover and Charts caches so those tabs open instantly.
-        appScope.launch { runCatching { charts.load(forceRefresh = false) } }
+        // Asynchronously warm Discover and Charts caches once session/library are ready.
+        appScope.launch { runCatching { charts.preload() } }
         appScope.launch { runCatching { discover.preload() } }
     }
 

@@ -43,6 +43,7 @@ fun PageHeader(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     backLabel: String? = null,
+    navigationIcon: Int = DowntifyIcons.Back,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     actions: @Composable RowScope.() -> Unit = {},
@@ -56,7 +57,7 @@ fun PageHeader(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.displayMedium,
                 autoSize = PageTitleAutoSize,
-                // Clear of the back button; without one, where the library's title sits.
+                // Clear of the navigation button; without one, where the library's title sits.
                 modifier = Modifier
                     .padding(start = if (onBack == null) Spacing.sm else Spacing.md)
                     .semantics { heading() },
@@ -64,7 +65,7 @@ fun PageHeader(
         },
         navigationIcon = {
             if (onBack != null) {
-                CircleButton(DowntifyIcons.Back, backLabel, onBack, Modifier.padding(start = Spacing.xs))
+                CircleButton(navigationIcon, backLabel, onBack, Modifier.padding(start = Spacing.xs))
             }
         },
         actions = {

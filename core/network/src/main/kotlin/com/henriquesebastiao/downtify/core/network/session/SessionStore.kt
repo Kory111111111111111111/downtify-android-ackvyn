@@ -23,6 +23,7 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val cipher = TokenCipher(context)
     private val state = MutableStateFlow<Session?>(null)
+    private val webCookie = MutableStateFlow<String?>(null)
     private val clientCert = MutableStateFlow<String?>(null)
     private val reason = MutableStateFlow<SignOutReason?>(null)
     private val lock = Any()
@@ -49,7 +50,15 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     /** Why the last session ended, for the connect screen; null after a fresh start. */
     val signOutReason: StateFlow<SignOutReason?> = reason.asStateFlow()
 
+    /** Encrypted `downtify_session` cookie value for `USER`-tier routes (podcasts subscribe, monitor writes). */
+    val webSessionCookie: StateFlow<String?>
+        get() {
+            ensureLoaded()
+            return webCookie.asStateFlow()
+        }
+
     val current: Session? get() = session.value
+    val currentWebSessionCookie: String? get() = webSessionCookie.value
     val currentClientCertificate: String? get() = clientCertificate.value
 
     fun ensureLoaded() {
@@ -58,10 +67,23 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
             if (!loaded) {
                 clientCert.value = prefs.getString(KEY_CLIENT_CERT, null)?.takeIf { it.isNotBlank() }
                 state.value = read()
+                webCookie.value = readWebCookie()
                 loaded = true
             }
         }
     }
+
+    /** Saves the server's `downtify_session` cookie value encrypted with [TokenCipher]. */
+    fun setWebSessionCookie(cookieValue: String?) = synchronized(lock) {
+        ensureLoaded()
+        val clean = cookieValue?.trim()?.takeIf { it.isNotEmpty() }
+        prefs.edit {
+            if (clean == null) remove(KEY_WEB_COOKIE) else putString(KEY_WEB_COOKIE, cipher.encrypt(clean))
+        }
+        webCookie.value = clean
+    }
+
+    fun clearWebSessionCookie() = setWebSessionCookie(null)
 
     /** Sets or clears the KeyChain alias presented when a server asks for a client certificate (mTLS). */
     fun setClientCertificate(alias: String?) {
@@ -108,6 +130,7 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         loaded = true
         reason.value = why
         state.value = null
+        webCookie.value = null
     }
 
     /**
@@ -150,6 +173,17 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         )
     }
 
+    private fun readWebCookie(): String? {
+        val encrypted = prefs.getString(KEY_WEB_COOKIE, null) ?: return null
+        return try {
+            cipher.decrypt(encrypted).takeIf { it.isNotBlank() }
+        } catch (e: GeneralSecurityException) {
+            Log.w(TAG, "Could not decrypt web session cookie; clearing it", e)
+            prefs.edit { remove(KEY_WEB_COOKIE) }
+            null
+        }
+    }
+
     private companion object {
         const val TAG = "SessionStore"
         const val PREFS = "downtify_session"
@@ -160,5 +194,6 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_TOKEN = "token"
         const val KEY_USERNAME = "username"
         const val KEY_CLIENT_CERT = "client_cert_alias"
+        const val KEY_WEB_COOKIE = "web_session_cookie"
     }
 }

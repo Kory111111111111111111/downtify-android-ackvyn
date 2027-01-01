@@ -76,7 +76,7 @@ enum class DrawerDestination(
     val statsOnly: Boolean = false,
 ) {
     Discover(DiscoverRoute, R.string.home_shortcut_discover, DowntifyIcons.Explore, DowntifyIcons.Explore),
-    Charts(ChartsRoute, R.string.nav_charts, DowntifyIcons.Graphic, DowntifyIcons.Graphic),
+    Charts(ChartsRoute, R.string.nav_charts, DowntifyIcons.Charts, DowntifyIcons.Charts),
     Similar(SimilarRoute(), R.string.home_shortcut_similar, DowntifyIcons.Graphic, DowntifyIcons.Graphic),
     Podcasts(PodcastsRoute, R.string.home_shortcut_podcasts, DowntifyIcons.Podcasts, DowntifyIcons.Podcasts),
     Stats(StatsRoute, R.string.nav_stats, DowntifyIcons.History, DowntifyIcons.History, statsOnly = true),

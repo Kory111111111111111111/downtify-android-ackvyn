@@ -71,3 +71,35 @@ data class PodcastPlaybackRequest(
     @SerialName("position_seconds") val positionSeconds: Double? = null,
     val played: Boolean? = null,
 )
+
+/** A podcast show search result from `GET /api/podcasts/search`. */
+@Serializable
+data class PodcastSearchResultDto(
+    val id: String = "",
+    val name: String = "",
+    val title: String? = null,
+    val author: String? = null,
+    val artist: String? = null,
+    @SerialName("artwork_url") val artworkUrl: String? = null,
+    @SerialName("feed_url") val feedUrl: String? = null,
+    val url: String? = null,
+) {
+    val displayTitle: String get() = name.ifBlank { title.orEmpty() }
+    val displayAuthor: String get() = author?.takeIf { it.isNotBlank() } ?: artist.orEmpty()
+    val subscribeUrl: String get() = feedUrl?.takeIf { it.isNotBlank() } ?: url.orEmpty()
+}
+
+/** Request body for `POST /api/podcasts/subscribe`. */
+@Serializable
+data class PodcastSubscribeRequest(
+    val url: String,
+    @SerialName("feed_url") val feedUrl: String? = null,
+    val name: String? = null,
+)
+
+/** Request body for `POST /api/auth/login`. */
+@Serializable
+data class WebLoginRequest(
+    val username: String,
+    val password: String,
+)

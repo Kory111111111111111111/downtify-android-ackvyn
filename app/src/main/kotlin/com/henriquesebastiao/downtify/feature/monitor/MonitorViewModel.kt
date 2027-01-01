@@ -38,11 +38,15 @@ data class MonitorUiState(
     val watches: List<MonitorWatchItem> = emptyList(),
     val message: MonitorMessage = MonitorMessage.None,
     val capabilityEnabled: Boolean = false,
+    val hasWebSession: Boolean = false,
     val writeBlockedByServer: Boolean = false,
+    val signingIn: Boolean = false,
+    val loginError: Boolean = false,
+    val username: String = "",
     val baseUrl: String = "",
 ) {
-    /** Write controls stay hidden unless the server advertises `capabilities.monitor` and hasn't rejected writes. */
-    val canWrite: Boolean get() = capabilityEnabled && !writeBlockedByServer
+    /** Write controls light up when the server allows CLIENT writes OR a valid web session cookie is saved. */
+    val canWrite: Boolean get() = (capabilityEnabled || hasWebSession) && !writeBlockedByServer
 
     val filteredWatches: List<MonitorWatchItem>
         get() = when (tab) {
@@ -59,6 +63,8 @@ class MonitorViewModel @Inject constructor(
     private val _state = MutableStateFlow(
         MonitorUiState(
             capabilityEnabled = server.serverInfo.value?.capabilities?.monitor == true,
+            hasWebSession = server.webSessionCookie.value != null,
+            username = server.session.value?.username.orEmpty(),
             baseUrl = server.session.value?.baseUrl.orEmpty(),
         ),
     )
@@ -70,7 +76,41 @@ class MonitorViewModel @Inject constructor(
                 _state.update { it.copy(capabilityEnabled = info?.capabilities?.monitor == true) }
             }
         }
+        viewModelScope.launch {
+            server.webSessionCookie.collect { cookie ->
+                _state.update {
+                    it.copy(
+                        hasWebSession = cookie != null,
+                        writeBlockedByServer = if (cookie != null) false else it.writeBlockedByServer,
+                    )
+                }
+            }
+        }
         refresh(initial = true)
+    }
+
+    fun signInWebSession(username: String, password: String, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            _state.update { it.copy(signingIn = true, loginError = false) }
+            val ok = server.signInWebSession(username, password)
+            _state.update {
+                it.copy(
+                    signingIn = false,
+                    loginError = !ok,
+                    hasWebSession = ok || it.hasWebSession,
+                    writeBlockedByServer = if (ok) false else it.writeBlockedByServer,
+                    message = if (ok) MonitorMessage.None else it.message,
+                )
+            }
+            if (ok) {
+                onSuccess()
+                refresh(initial = false)
+            }
+        }
+    }
+
+    fun clearLoginError() {
+        _state.update { it.copy(loginError = false) }
     }
 
     fun selectTab(tab: MonitorTab) {

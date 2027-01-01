@@ -19,7 +19,9 @@ import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodeDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodesDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastPlaybackRequest
+import com.henriquesebastiao.downtify.core.network.dto.PodcastSearchResultDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastShowDto
+import com.henriquesebastiao.downtify.core.network.dto.PodcastSubscribeRequest
 import com.henriquesebastiao.downtify.core.network.dto.PrefetchRequestDto
 import com.henriquesebastiao.downtify.core.network.dto.ServerInfoDto
 import kotlinx.serialization.json.JsonArray
@@ -79,6 +81,15 @@ interface WebApi {
 
     @PUT("api/podcasts/episodes/{id}/playback")
     suspend fun setPodcastPlayback(@Path("id") episodeId: Long, @Body body: PodcastPlaybackRequest): PodcastEpisodeDto
+
+    @GET("api/podcasts/search")
+    suspend fun searchPodcasts(@Query("query") query: String): List<PodcastSearchResultDto>
+
+    @POST("api/podcasts/subscribe")
+    suspend fun subscribePodcast(@Body body: PodcastSubscribeRequest): PodcastShowDto
+
+    @DELETE("api/podcasts/shows/{id}")
+    suspend fun deletePodcastShow(@Path("id") showId: Long): Response<Unit>
 
     /** Slow the first time: the server asks Deezer for the library's artists. Use a patient client. */
     @POST("api/discover")

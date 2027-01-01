@@ -380,8 +380,8 @@ private fun Toolbar(
             shapes = ButtonDefaults.shapesFor(height),
             contentPadding = ButtonDefaults.contentPaddingFor(height),
             colors = ButtonDefaults.buttonColors(
-                containerColor = scheme.tertiaryContainer,
-                contentColor = scheme.onTertiaryContainer,
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
             ),
             modifier = Modifier.heightIn(min = height),
         ) {

@@ -167,7 +167,12 @@ class SearchViewModel @Inject constructor(
         RemoteState(jobs, albums, playing.streamVideoId, lookup, playing.trackId, playing.isPlaying, liked)
     }
 
-    val uiState: StateFlow<SearchUiState> = combine(local, server, remote, serverRepo.serverInfo) { l, s, r, info ->
+    val uiState: StateFlow<SearchUiState> = combine(
+        local,
+        server,
+        remote,
+        combine(serverRepo.serverInfo, serverRepo.webSessionCookie, ::Pair),
+    ) { l, s, r, (info, cookie) ->
         l.copy(
             server = s,
             jobs = r.jobs,
@@ -177,7 +182,7 @@ class SearchViewModel @Inject constructor(
             currentTrackId = r.trackId,
             isPlaying = r.isPlaying,
             likedIds = r.likedIds,
-            canMonitorWrites = info?.capabilities?.monitor == true,
+            canMonitorWrites = info?.capabilities?.monitor == true || cookie != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchUiState())
 

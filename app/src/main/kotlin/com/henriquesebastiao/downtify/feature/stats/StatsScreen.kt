@@ -82,8 +82,8 @@ fun StatsScreen(
                 title = { Text(stringResource(R.string.nav_stats)) },
                 navigationIcon = {
                     CircleButton(
-                        DowntifyIcons.Back,
-                        stringResource(R.string.action_back),
+                        DowntifyIcons.Menu,
+                        stringResource(R.string.action_open_menu),
                         onBack,
                         Modifier.padding(start = Spacing.xs),
                     )

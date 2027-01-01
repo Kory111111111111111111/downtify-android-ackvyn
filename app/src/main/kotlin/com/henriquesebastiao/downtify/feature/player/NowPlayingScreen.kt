@@ -278,18 +278,28 @@ private fun Header(
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (castBackend == ActiveCastBackend.Gms) {
-                CompositionLocalProvider(LocalContentColor provides playerContent()) {
-                    MediaRouteButton(
-                        state = rememberMediaRouteButtonState(),
-                        modifier = Modifier.size(width = 56.dp, height = 48.dp),
-                    )
+                Surface(
+                    shape = CircleShape,
+                    color = playerTint(),
+                    contentColor = playerContent(),
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        CompositionLocalProvider(LocalContentColor provides playerContent()) {
+                            MediaRouteButton(
+                                state = rememberMediaRouteButtonState(),
+                                modifier = Modifier.size(48.dp),
+                            )
+                        }
+                    }
                 }
             } else {
-                HeaderButton(
+                CircleButton(
                     if (nativeCastConnected) DowntifyIcons.CastConnected else DowntifyIcons.Cast,
                     stringResource(R.string.cast_native_title),
                     actions.onOpenNativeCast,
-                    CircleShape,
+                    containerColor = playerTint(),
+                    contentColor = playerContent(),
                 )
             }
             if (lyrics) {
@@ -752,12 +762,28 @@ private fun JukeboxVinylRecord(
 
     val accent = MaterialTheme.colorScheme.primary
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        // Soft ambient platter shadow lifting the vinyl disc off the dynamic background.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = size.minDimension / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.82f to Color.Black.copy(alpha = 0.42f),
+                    0.96f to Color.Black.copy(alpha = 0.18f),
+                    1.0f to Color.Transparent,
+                    center = center,
+                    radius = radius * 1.04f,
+                ),
+                radius = radius * 1.04f,
+                center = Offset(center.x, center.y + radius * 0.03f),
+            )
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { rotationZ = rotation.value },
         ) {
-            val radius = size.minDimension / 2f
+            val radius = size.minDimension / 2f * 0.96f
             val center = Offset(size.width / 2f, size.height / 2f)
 
             drawCircle(color = Color(0xFF0E0E10), radius = radius, center = center)

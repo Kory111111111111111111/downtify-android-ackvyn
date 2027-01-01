@@ -7,6 +7,8 @@ import com.henriquesebastiao.downtify.core.model.PodcastEpisode
 import com.henriquesebastiao.downtify.core.model.PodcastShow
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.dto.PodcastPlaybackRequest
+import com.henriquesebastiao.downtify.core.network.dto.PodcastSearchResultDto
+import com.henriquesebastiao.downtify.core.network.dto.PodcastSubscribeRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import retrofit2.HttpException
 
 /** A show with its episodes, newest first. */
 data class ShowEpisodes(val show: PodcastShow, val episodes: List<PodcastEpisode>)
@@ -35,6 +38,21 @@ class PodcastsRepository @Inject constructor(private val sessions: SessionStore,
 
     suspend fun shows(): ServerResult<List<PodcastShow>> =
         callServer(sessions, apis) { api -> api.podcastShows().map { it.toModel() } }
+
+    suspend fun search(query: String): ServerResult<List<PodcastSearchResultDto>> =
+        callServer(sessions, apis) { api -> api.searchPodcasts(query.trim()) }
+
+    suspend fun subscribe(url: String, name: String? = null): ServerResult<PodcastShow> =
+        callServer(sessions, apis) { api ->
+            val clean = url.trim()
+            api.subscribePodcast(PodcastSubscribeRequest(url = clean, feedUrl = clean, name = name)).toModel()
+        }
+
+    suspend fun unsubscribe(showId: Long): ServerResult<Unit> =
+        callServer(sessions, apis) { api ->
+            val response = api.deletePodcastShow(showId)
+            if (!response.isSuccessful) throw HttpException(response)
+        }
 
     suspend fun episodes(showId: Long): ServerResult<ShowEpisodes> = callServer(sessions, apis) { api ->
         val answer = api.podcastEpisodes(showId)

@@ -2,39 +2,73 @@ package com.henriquesebastiao.downtify.feature.podcasts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
+import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
+import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.PodcastShow
+import com.henriquesebastiao.downtify.core.network.dto.PodcastSearchResultDto
 import com.henriquesebastiao.downtify.ui.common.CoverItem
 import com.henriquesebastiao.downtify.ui.common.LoadError
+import com.henriquesebastiao.downtify.ui.common.WebSessionLoginDialog
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
@@ -45,7 +79,56 @@ fun PodcastsRoute(
     viewModel: PodcastsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    PodcastsScreen(state, onBack, onShow, viewModel::refresh, modifier)
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalContext.current.resources
+    var showLogin by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { message ->
+            when (message) {
+                is PodcastsMessage.Subscribed ->
+                    snackbar.showSnackbar(resources.getString(R.string.podcasts_subscribed, message.name))
+
+                PodcastsMessage.Unsubscribed ->
+                    snackbar.showSnackbar(resources.getString(R.string.podcasts_unsubscribe))
+
+                PodcastsMessage.NeedsLogin -> {
+                    viewModel.clearLoginError()
+                    showLogin = true
+                }
+
+                PodcastsMessage.Failed ->
+                    snackbar.showSnackbar(resources.getString(R.string.load_error_failed))
+            }
+        }
+    }
+
+    PodcastsScreen(
+        state = state,
+        onBack = onBack,
+        onShow = onShow,
+        onRefresh = viewModel::refresh,
+        onSearch = viewModel::searchPodcasts,
+        onSubscribe = { item -> viewModel.subscribe(item.subscribeUrl, item.displayTitle) },
+        onUnsubscribe = viewModel::unsubscribe,
+        onClearSearch = viewModel::clearSearch,
+        onRequestLogin = {
+            viewModel.clearLoginError()
+            showLogin = true
+        },
+        snackbarHostState = snackbar,
+        modifier = modifier,
+    )
+
+    if (showLogin) {
+        WebSessionLoginDialog(
+            busy = state.signingIn,
+            error = state.loginError,
+            initialUsername = state.username,
+            onSubmit = { u, p -> viewModel.signInWebSession(u, p) { showLogin = false } },
+            onDismiss = { showLogin = false },
+        )
+    }
 }
 
 /** The shows the server follows, newest subscription first as the server lists them. */
@@ -56,18 +139,43 @@ fun PodcastsScreen(
     onBack: () -> Unit,
     onShow: (Long) -> Unit,
     onRefresh: () -> Unit,
+    onSearch: (String) -> Unit = {},
+    onSubscribe: (PodcastSearchResultDto) -> Unit = {},
+    onUnsubscribe: (PodcastShow) -> Unit = {},
+    onClearSearch: () -> Unit = {},
+    onRequestLogin: () -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var showFindDialog by remember { mutableStateOf(false) }
+
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             PageHeader(
                 title = stringResource(R.string.podcasts_title),
                 onBack = onBack,
-                backLabel = stringResource(R.string.action_back),
+                backLabel = stringResource(R.string.action_open_menu),
+                navigationIcon = DowntifyIcons.Menu,
                 scrollBehavior = scrollBehavior,
+                actions = {
+                    CircleButton(
+                        DowntifyIcons.Add,
+                        stringResource(R.string.podcasts_find),
+                        {
+                            if (state.hasWebSession) {
+                                onClearSearch()
+                                showFindDialog = true
+                            } else {
+                                onRequestLogin()
+                            }
+                        },
+                        Modifier.padding(end = Spacing.xs),
+                    )
+                },
             )
         },
     ) { padding ->
@@ -81,7 +189,11 @@ fun PodcastsScreen(
                     LoadingIndicator()
                 }
 
-                state.shows.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                state.shows.isEmpty() -> Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     val error = state.error
                     if (error == null) {
                         EmptyState(
@@ -90,6 +202,23 @@ fun PodcastsScreen(
                             body = stringResource(R.string.podcasts_empty_body),
                             hero = true,
                         )
+                        Button(
+                            onClick = {
+                                if (state.hasWebSession) {
+                                    onClearSearch()
+                                    showFindDialog = true
+                                } else {
+                                    onRequestLogin()
+                                }
+                            },
+                            modifier = Modifier.padding(top = Spacing.md),
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (state.hasWebSession) R.string.podcasts_find else R.string.web_session_unlock,
+                                ),
+                            )
+                        }
                     } else {
                         EmptyState(
                             icon = DowntifyIcons.Podcasts,
@@ -105,18 +234,147 @@ fun PodcastsScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(state.shows, key = { it.id }) { show ->
-                        CoverItem(
-                            title = show.name,
-                            subtitle = subtitle(show),
-                            coverUrl = show.artworkUrl.ifBlank { null },
-                            onClick = { onShow(show.id) },
-                            placeholderIcon = DowntifyIcons.Podcasts,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            CoverItem(
+                                title = show.name,
+                                subtitle = subtitle(show),
+                                coverUrl = show.artworkUrl.ifBlank { null },
+                                onClick = { onShow(show.id) },
+                                placeholderIcon = DowntifyIcons.Podcasts,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (state.hasWebSession) {
+                                IconButton(onClick = { onUnsubscribe(show) }) {
+                                    Icon(
+                                        painterResource(DowntifyIcons.Delete),
+                                        contentDescription = stringResource(R.string.podcasts_unsubscribe),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
+    if (showFindDialog) {
+        FindPodcastDialog(
+            state = state,
+            onSearch = onSearch,
+            onSubscribe = onSubscribe,
+            onDismiss = { showFindDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun FindPodcastDialog(
+    state: PodcastsUiState,
+    onSearch: (String) -> Unit,
+    onSubscribe: (PodcastSearchResultDto) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.92f),
+        title = { Text(stringResource(R.string.podcasts_find)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.podcasts_search_hint)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FilledTonalButton(
+                    onClick = { onSearch(query) },
+                    enabled = query.isNotBlank() && !state.searching,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.podcasts_search_action))
+                }
+                when {
+                    state.searching -> Box(
+                        Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                    }
+
+                    state.searchDone && state.searchResults.isEmpty() -> Text(
+                        stringResource(R.string.podcasts_search_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    state.searchResults.isNotEmpty() -> LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        items(state.searchResults, key = { it.subscribeUrl.ifBlank { it.displayTitle } }) { item ->
+                            val isBusy = state.busyUrl == item.subscribeUrl
+                            Surface(
+                                shape = DowntifyShape.Section,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(Spacing.sm),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                ) {
+                                    Artwork(
+                                        url = item.artworkUrl?.ifBlank { null },
+                                        contentDescription = null,
+                                        shape = DowntifyShape.Section,
+                                        placeholderIcon = DowntifyIcons.Podcasts,
+                                        modifier = Modifier.size(44.dp),
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            item.displayTitle,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (item.displayAuthor.isNotBlank()) {
+                                            Text(
+                                                item.displayAuthor,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    TextButton(
+                                        onClick = { onSubscribe(item) },
+                                        enabled = !isBusy && item.subscribeUrl.isNotBlank(),
+                                    ) {
+                                        Text(stringResource(R.string.podcasts_subscribe))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
 }
 
 @Composable

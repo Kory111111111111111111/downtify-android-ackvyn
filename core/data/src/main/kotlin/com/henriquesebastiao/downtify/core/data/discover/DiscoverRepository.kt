@@ -15,6 +15,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import retrofit2.HttpException
 
 /**
@@ -34,9 +36,13 @@ class DiscoverRepository @Inject constructor(
     private val mutableCollections = MutableStateFlow<DiscoverCollections?>(null)
     val cachedCollections: StateFlow<DiscoverCollections?> = mutableCollections.asStateFlow()
 
-    /** Warms the in-memory cache asynchronously in the background so Discover opens instantly. */
+    /**
+     * Warms the in-memory cache asynchronously in the background once the session and a non-empty
+     * library snapshot are ready, so Discover opens instantly even on cold launch.
+     */
     suspend fun preload() {
-        if (seeds().isEmpty()) return
+        sessions.session.filterNotNull().first()
+        library.library.filterNotNull().first { !it.isEmpty }
         if (mutableArtists.value == null) {
             artists()
         }

@@ -168,26 +168,12 @@ fun PillTabs(
                         )
                     }
                 }
-                val width by animateDpAsState(
-                    if (checked) INDICATOR_WIDTH else 0.dp,
-                    MaterialTheme.motionScheme.fastSpatialSpec(),
-                    label = "tabIndicator",
-                )
-                Box(
-                    Modifier
-                        .padding(top = Spacing.sm)
-                        .width(width)
-                        .height(INDICATOR_HEIGHT)
-                        .background(scheme.primary, CircleShape),
-                )
             }
         }
     }
 }
 
 private val TAB_HEIGHT = 52.dp
-private val INDICATOR_WIDTH = 28.dp
-private val INDICATOR_HEIGHT = 4.dp
 private val LABEL_TRACKING = 0.04.em
 
 @PhonePreviews

@@ -400,13 +400,13 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
         }
         composable<DiscoverDestination> {
             DiscoverRoute(
-                onBack = navController::popBackStack,
+                onBack = onOpenMenu,
                 onOpenInSearch = { navController.navigate(SearchQueryRoute(it)) },
             )
         }
         composable<PodcastsDestination> {
             PodcastsRoute(
-                onBack = navController::popBackStack,
+                onBack = onOpenMenu,
                 onShow = { navController.navigate(ShowDestination(it)) },
             )
         }
@@ -437,14 +437,14 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
         }
         composable<ChartsDestination> {
             ChartsScreenRoute(
-                onBack = navController::popBackStack,
+                onBack = onOpenMenu,
                 onOpenInSearch = { navController.navigate(SearchQueryRoute(it)) },
             )
         }
         composable<StatsDestination> {
-            StatsScreenRoute(onBack = navController::popBackStack)
+            StatsScreenRoute(onBack = onOpenMenu)
         }
-        composable<MonitorDestination> { MonitorRoute(onBack = navController::popBackStack) }
+        composable<MonitorDestination> { MonitorRoute(onBack = onOpenMenu) }
         composable<TrashDestination> { TrashScreenRoute(onBack = navController::popBackStack) }
         composable<SettingsDestination> {
             SettingsRoute(

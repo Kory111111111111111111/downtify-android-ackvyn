@@ -147,21 +147,21 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(44.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(38.dp)) {
                             if (syncing) {
                                 val waveTransition = rememberInfiniteTransition(label = "headerSyncWave")
                                 val phase by waveTransition.animateFloat(
                                     initialValue = 0f,
                                     targetValue = (2.0 * PI).toFloat(),
                                     animationSpec = infiniteRepeatable(
-                                        animation = tween(durationMillis = 1600, easing = LinearEasing),
+                                        animation = tween(durationMillis = 1800, easing = LinearEasing),
                                         repeatMode = RepeatMode.Restart,
                                     ),
                                     label = "syncWavePhase",
                                 )
                                 val pulseAlpha by waveTransition.animateFloat(
-                                    initialValue = 0.9f,
-                                    targetValue = 0.35f,
+                                    initialValue = 0.85f,
+                                    targetValue = 0.3f,
                                     animationSpec = infiniteRepeatable(
                                         animation = tween(durationMillis = 900),
                                         repeatMode = RepeatMode.Reverse,
@@ -172,10 +172,10 @@ fun HomeScreen(
                                 Canvas(Modifier.fillMaxSize()) {
                                     val cx = size.width / 2f
                                     val cy = size.height / 2f
-                                    val baseRadius = size.minDimension * 0.44f
-                                    val amp = size.minDimension * 0.048f
-                                    val lobes = 7
-                                    val steps = 72
+                                    val baseRadius = size.minDimension * 0.46f
+                                    val amp = 0.9.dp.toPx()
+                                    val lobes = 6
+                                    val steps = 60
                                     val path = Path()
                                     for (i in 0..steps) {
                                         val angle = (i.toFloat() / steps) * (2.0 * PI).toFloat()
@@ -188,7 +188,7 @@ fun HomeScreen(
                                     drawPath(
                                         path = path,
                                         color = ringColor.copy(alpha = pulseAlpha),
-                                        style = Stroke(width = 2.5.dp.toPx()),
+                                        style = Stroke(width = 1.8.dp.toPx()),
                                     )
                                 }
                             }
@@ -207,6 +207,7 @@ fun HomeScreen(
         PullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = onRefresh,
+            indicator = {},
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             LazyColumn(
