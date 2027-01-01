@@ -37,9 +37,26 @@ class SettingsScreenTest {
     @Test
     fun groupsTheSettings() {
         show()
-        listOf("Playback", "Downloads", "Appearance", "About", "Server").forEach {
+        listOf(
+            "Playback",
+            "Buffering & cache",
+            "Downloads",
+            "Gestures & controls",
+            "Appearance",
+            "Updates",
+            "About",
+            "Server",
+        ).forEach {
             compose.onNodeWithText(it).performScrollTo().assertExists()
         }
+    }
+
+    @Test
+    fun customizeRowOpensCustomizationScreen() {
+        var opened = false
+        show(actions = SettingsActions(onOpenCustomization = { opened = true }))
+        compose.onNodeWithText("Customize").performScrollTo().performClick()
+        assertEquals(true, opened)
     }
 
     @Test
@@ -60,7 +77,11 @@ class SettingsScreenTest {
     @Test
     fun pureBlackIsASwitch() {
         var value: Boolean? = null
-        show(actions = SettingsActions(onAmoled = { value = it }))
+        compose.setContent {
+            DowntifyTheme {
+                CustomizationScreen(SettingsUiState(), CustomizationActions(onAmoled = { value = it }))
+            }
+        }
         compose.onNodeWithText("Pure black").performScrollTo().performClick()
         assertEquals(true, value)
     }
@@ -68,7 +89,11 @@ class SettingsScreenTest {
     @Test
     fun theThemeIsAGroupOfThreeChoicesOnTheRow() {
         var theme: ThemeMode? = null
-        show(actions = SettingsActions(onTheme = { theme = it }))
+        compose.setContent {
+            DowntifyTheme {
+                CustomizationScreen(SettingsUiState(), CustomizationActions(onTheme = { theme = it }))
+            }
+        }
         compose.onNodeWithText("System").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Dark").assertIsNotSelected()
         compose.onNodeWithText("Light").performClick()
@@ -78,7 +103,11 @@ class SettingsScreenTest {
     @Test
     fun theFloatingNavigationBarIsASwitchThatStartsOff() {
         var value: Boolean? = null
-        show(actions = SettingsActions(onFloatingNavBar = { value = it }))
+        compose.setContent {
+            DowntifyTheme {
+                CustomizationScreen(SettingsUiState(), CustomizationActions(onFloatingNavBar = { value = it }))
+            }
+        }
         compose.onNodeWithText("Floating navigation bar").performScrollTo().assertIsOff().performClick()
         assertEquals(true, value)
     }
@@ -86,10 +115,14 @@ class SettingsScreenTest {
     @Test
     fun theFontDialogOffersThreeFontsAndReportsTheChoice() {
         var font: AppFont? = null
-        show(
-            state = SettingsUiState(settings = UserSettings(font = AppFont.System)),
-            actions = SettingsActions(onFont = { font = it }),
-        )
+        compose.setContent {
+            DowntifyTheme {
+                CustomizationScreen(
+                    state = SettingsUiState(settings = UserSettings(font = AppFont.System)),
+                    actions = CustomizationActions(onFont = { font = it }),
+                )
+            }
+        }
         // The row shows the current choice.
         compose.onNodeWithText("System font").performScrollTo().assertExists()
         compose.onNodeWithText("Font").performScrollTo().performClick()
@@ -120,7 +153,11 @@ class SettingsScreenTest {
     @Test
     fun theLanguageRowOpensAndroidsAppLanguageSettings() {
         var opened = false
-        show(actions = SettingsActions(onOpenLanguage = { opened = true }))
+        compose.setContent {
+            DowntifyTheme {
+                CustomizationScreen(SettingsUiState(), CustomizationActions(onOpenLanguage = { opened = true }))
+            }
+        }
         compose.onNodeWithText("Language").performScrollTo().performClick()
         assertEquals(true, opened)
     }
@@ -129,6 +166,7 @@ class SettingsScreenTest {
     fun readAheadOffersOffAndThreeCounts() {
         var count: Int? = null
         show(actions = SettingsActions(onReadAhead = { count = it }))
+        compose.onNodeWithText("Buffering & cache").performScrollTo().performClick()
         compose.onNodeWithText("Preload upcoming songs").performScrollTo().performClick()
         compose.onNodeWithText("Songs ahead: 1").assertExists()
         compose.onNodeWithText("Songs ahead: 2").assertExists()
@@ -140,6 +178,7 @@ class SettingsScreenTest {
     fun cancellingCacheLimitDoesNotPersistAnything() {
         var limit: Int? = null
         show(actions = SettingsActions(onStreamCacheMb = { limit = it }))
+        compose.onNodeWithText("Buffering & cache").performScrollTo().performClick()
         compose.onNodeWithText("Temporary audio cache").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(null, limit)

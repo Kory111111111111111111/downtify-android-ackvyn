@@ -67,9 +67,10 @@ class AboutScreenTest {
                 onOpenLicense = { license = true },
             ),
         )
-        compose.onNodeWithText("Downtify Android Source Code").performClick()
-        compose.onNodeWithText("Downtify (ACKVYN) Source Code").performClick()
+        compose.onNodeWithText("Downtify (ACKVYN) Source Code").performScrollTo().performClick()
         compose.onNodeWithText("GNU General Public License v3.0").performScrollTo().performClick()
+        compose.onNodeWithText("Upstream project").performScrollTo().assertExists()
+        compose.onNodeWithText("Downtify Android Source Code").performScrollTo().performClick()
         assertEquals(Triple(true, true, true), Triple(source, ackvynSource, license))
     }
 

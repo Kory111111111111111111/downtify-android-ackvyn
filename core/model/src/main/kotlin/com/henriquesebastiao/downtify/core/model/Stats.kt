@@ -1,11 +1,11 @@
 package com.henriquesebastiao.downtify.core.model
 
-/** Period filter for library and listening statistics (`GET /api/stats`). */
-enum class StatsPeriod(val wire: String) {
-    Week("7d"),
-    Month("30d"),
-    Year("365d"),
-    All("all"),
+/** Period filter for library and listening statistics (`GET /api/stats?days=...&tz=...`). */
+enum class StatsPeriod(val days: Int) {
+    Week(7),
+    Month(30),
+    Year(365),
+    All(0),
 }
 
 /** A ranked artist, album, track, or genre entry in [ListeningStats]. */

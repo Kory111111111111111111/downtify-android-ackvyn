@@ -12,15 +12,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -89,6 +90,9 @@ fun PodcastsRoute(
                 is PodcastsMessage.Subscribed ->
                     snackbar.showSnackbar(resources.getString(R.string.podcasts_subscribed, message.name))
 
+                PodcastsMessage.AlreadySubscribed ->
+                    snackbar.showSnackbar(resources.getString(R.string.podcasts_already_subscribed))
+
                 PodcastsMessage.Unsubscribed ->
                     snackbar.showSnackbar(resources.getString(R.string.podcasts_unsubscribe))
 
@@ -109,13 +113,10 @@ fun PodcastsRoute(
         onShow = onShow,
         onRefresh = viewModel::refresh,
         onSearch = viewModel::searchPodcasts,
-        onSubscribe = { item -> viewModel.subscribe(item.subscribeUrl, item.displayTitle) },
+        onSelectCategory = viewModel::selectCategory,
+        onSubscribe = viewModel::subscribeItem,
         onUnsubscribe = viewModel::unsubscribe,
-        onClearSearch = viewModel::clearSearch,
-        onRequestLogin = {
-            viewModel.clearLoginError()
-            showLogin = true
-        },
+        onOpenFindDialog = viewModel::ensureBrowseLoaded,
         snackbarHostState = snackbar,
         modifier = modifier,
     )
@@ -126,12 +127,15 @@ fun PodcastsRoute(
             error = state.loginError,
             initialUsername = state.username,
             onSubmit = { u, p -> viewModel.signInWebSession(u, p) { showLogin = false } },
-            onDismiss = { showLogin = false },
+            onDismiss = {
+                viewModel.dismissPendingSubscribe()
+                showLogin = false
+            },
         )
     }
 }
 
-/** The shows the server follows, newest subscription first as the server lists them. */
+/** The shows the server follows, plus inline browseable podcast discovery when empty or via `+`. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PodcastsScreen(
@@ -140,15 +144,18 @@ fun PodcastsScreen(
     onShow: (Long) -> Unit,
     onRefresh: () -> Unit,
     onSearch: (String) -> Unit = {},
+    onSelectCategory: (PodcastBrowseCategory) -> Unit = {},
     onSubscribe: (PodcastSearchResultDto) -> Unit = {},
     onUnsubscribe: (PodcastShow) -> Unit = {},
-    onClearSearch: () -> Unit = {},
-    onRequestLogin: () -> Unit = {},
+    onOpenFindDialog: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var showFindDialog by remember { mutableStateOf(false) }
+    val subscribedNames = remember(state.shows) {
+        state.shows.map { it.name.trim().lowercase() }.toSet()
+    }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -166,12 +173,8 @@ fun PodcastsScreen(
                         DowntifyIcons.Add,
                         stringResource(R.string.podcasts_find),
                         {
-                            if (state.hasWebSession) {
-                                onClearSearch()
-                                showFindDialog = true
-                            } else {
-                                onRequestLogin()
-                            }
+                            onOpenFindDialog()
+                            showFindDialog = true
                         },
                         Modifier.padding(end = Spacing.xs),
                     )
@@ -189,44 +192,25 @@ fun PodcastsScreen(
                     LoadingIndicator()
                 }
 
-                state.shows.isEmpty() -> Column(
+                state.shows.isEmpty() && state.error != null -> Column(
                     Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    val error = state.error
-                    if (error == null) {
-                        EmptyState(
-                            icon = DowntifyIcons.Podcasts,
-                            title = stringResource(R.string.podcasts_empty_title),
-                            body = stringResource(R.string.podcasts_empty_body),
-                            hero = true,
-                        )
-                        Button(
-                            onClick = {
-                                if (state.hasWebSession) {
-                                    onClearSearch()
-                                    showFindDialog = true
-                                } else {
-                                    onRequestLogin()
-                                }
-                            },
-                            modifier = Modifier.padding(top = Spacing.md),
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (state.hasWebSession) R.string.podcasts_find else R.string.web_session_unlock,
-                                ),
-                            )
-                        }
-                    } else {
-                        EmptyState(
-                            icon = DowntifyIcons.Podcasts,
-                            title = stringResource(errorTitle(error)),
-                            body = stringResource(R.string.podcasts_pull_to_retry),
-                        )
-                    }
+                    EmptyState(
+                        icon = DowntifyIcons.Podcasts,
+                        title = stringResource(errorTitle(state.error)),
+                        body = stringResource(R.string.podcasts_pull_to_retry),
+                    )
                 }
+
+                state.shows.isEmpty() -> InlinePodcastDiscovery(
+                    state = state,
+                    subscribedNames = subscribedNames,
+                    onSearch = onSearch,
+                    onSelectCategory = onSelectCategory,
+                    onSubscribe = onSubscribe,
+                )
 
                 else -> LazyColumn(
                     contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm).plusBottomBars(),
@@ -264,7 +248,9 @@ fun PodcastsScreen(
     if (showFindDialog) {
         FindPodcastDialog(
             state = state,
+            subscribedNames = subscribedNames,
             onSearch = onSearch,
+            onSelectCategory = onSelectCategory,
             onSubscribe = onSubscribe,
             onDismiss = { showFindDialog = false },
         )
@@ -272,13 +258,114 @@ fun PodcastsScreen(
 }
 
 @Composable
+private fun InlinePodcastDiscovery(
+    state: PodcastsUiState,
+    subscribedNames: Set<String>,
+    onSearch: (String) -> Unit,
+    onSelectCategory: (PodcastBrowseCategory) -> Unit,
+    onSubscribe: (PodcastSearchResultDto) -> Unit,
+) {
+    var query by remember { mutableStateOf(state.browseQuery) }
+
+    LazyColumn(
+        contentPadding = PaddingValues(
+            start = Spacing.screen,
+            end = Spacing.screen,
+            top = Spacing.sm,
+            bottom = Spacing.xl,
+        ).plusBottomBars(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(
+                    stringResource(R.string.podcasts_empty_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    stringResource(R.string.podcasts_discover_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item(key = "search-bar") {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.podcasts_search_hint)) },
+                singleLine = true,
+                trailingIcon = {
+                    IconButton(
+                        onClick = { onSearch(query) },
+                        enabled = query.isNotBlank() && !state.browseLoading,
+                    ) {
+                        Icon(
+                            painterResource(DowntifyIcons.Search),
+                            contentDescription = stringResource(R.string.podcasts_search_action),
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                shape = DowntifyShape.Section,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        item(key = "categories") {
+            CategoryChipRow(
+                selected = state.selectedCategory,
+                onSelect = { cat ->
+                    query = ""
+                    onSelectCategory(cat)
+                },
+            )
+        }
+
+        when {
+            state.browseLoading -> item(key = "loading") {
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = Spacing.xl),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(30.dp), strokeWidth = 2.5.dp)
+                }
+            }
+
+            state.browseDone && state.browseResults.isEmpty() -> item(key = "empty") {
+                Text(
+                    stringResource(R.string.podcasts_search_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = Spacing.md),
+                )
+            }
+
+            else -> items(state.browseResults, key = { it.stableKey }) { item ->
+                PodcastCatalogCard(
+                    item = item,
+                    busy = state.busyKey == item.stableKey,
+                    following = item.displayTitle.trim().lowercase() in subscribedNames,
+                    onSubscribe = { onSubscribe(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun FindPodcastDialog(
     state: PodcastsUiState,
+    subscribedNames: Set<String>,
     onSearch: (String) -> Unit,
+    onSelectCategory: (PodcastBrowseCategory) -> Unit,
     onSubscribe: (PodcastSearchResultDto) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(state.browseQuery) }
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -291,79 +378,54 @@ private fun FindPodcastDialog(
                     onValueChange = { query = it },
                     placeholder = { Text(stringResource(R.string.podcasts_search_hint)) },
                     singleLine = true,
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { onSearch(query) },
+                            enabled = query.isNotBlank() && !state.browseLoading,
+                        ) {
+                            Icon(
+                                painterResource(DowntifyIcons.Search),
+                                contentDescription = stringResource(R.string.podcasts_search_action),
+                            )
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                    shape = DowntifyShape.Section,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                FilledTonalButton(
-                    onClick = { onSearch(query) },
-                    enabled = query.isNotBlank() && !state.searching,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.podcasts_search_action))
-                }
+                CategoryChipRow(
+                    selected = state.selectedCategory,
+                    onSelect = { cat ->
+                        query = ""
+                        onSelectCategory(cat)
+                    },
+                )
                 when {
-                    state.searching -> Box(
+                    state.browseLoading -> Box(
                         Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
                     }
 
-                    state.searchDone && state.searchResults.isEmpty() -> Text(
+                    state.browseDone && state.browseResults.isEmpty() -> Text(
                         stringResource(R.string.podcasts_search_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    state.searchResults.isNotEmpty() -> LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                    state.browseResults.isNotEmpty() -> LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
-                        items(state.searchResults, key = { it.subscribeUrl.ifBlank { it.displayTitle } }) { item ->
-                            val isBusy = state.busyUrl == item.subscribeUrl
-                            Surface(
-                                shape = DowntifyShape.Section,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(Spacing.sm),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                                ) {
-                                    Artwork(
-                                        url = item.artworkUrl?.ifBlank { null },
-                                        contentDescription = null,
-                                        shape = DowntifyShape.Section,
-                                        placeholderIcon = DowntifyIcons.Podcasts,
-                                        modifier = Modifier.size(44.dp),
-                                    )
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            item.displayTitle,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (item.displayAuthor.isNotBlank()) {
-                                            Text(
-                                                item.displayAuthor,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                    TextButton(
-                                        onClick = { onSubscribe(item) },
-                                        enabled = !isBusy && item.subscribeUrl.isNotBlank(),
-                                    ) {
-                                        Text(stringResource(R.string.podcasts_subscribe))
-                                    }
-                                }
-                            }
+                        items(state.browseResults, key = { it.stableKey }) { item ->
+                            PodcastCatalogCard(
+                                item = item,
+                                busy = state.busyKey == item.stableKey,
+                                following = item.displayTitle.trim().lowercase() in subscribedNames,
+                                onSubscribe = { onSubscribe(item) },
+                            )
                         }
                     }
                 }
@@ -375,6 +437,95 @@ private fun FindPodcastDialog(
             }
         },
     )
+}
+
+@Composable
+private fun CategoryChipRow(
+    selected: PodcastBrowseCategory?,
+    onSelect: (PodcastBrowseCategory) -> Unit,
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        items(PodcastBrowseCategory.entries, key = { it.name }) { category ->
+            FilterChip(
+                selected = selected == category,
+                onClick = { onSelect(category) },
+                label = { Text(stringResource(categoryLabel(category))) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PodcastCatalogCard(
+    item: PodcastSearchResultDto,
+    busy: Boolean,
+    following: Boolean,
+    onSubscribe: () -> Unit,
+) {
+    Surface(
+        shape = DowntifyShape.Section,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Artwork(
+                url = item.artworkUrl?.ifBlank { null },
+                contentDescription = null,
+                shape = DowntifyShape.Section,
+                placeholderIcon = DowntifyIcons.Podcasts,
+                modifier = Modifier.size(52.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.displayTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.displayAuthor.isNotBlank()) {
+                    Text(
+                        item.displayAuthor,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            FilledTonalButton(
+                onClick = onSubscribe,
+                enabled = !busy && !following,
+                contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(
+                        stringResource(
+                            if (following) R.string.podcasts_following else R.string.podcasts_subscribe,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun categoryLabel(category: PodcastBrowseCategory): Int = when (category) {
+    PodcastBrowseCategory.TopCharts -> R.string.podcasts_category_top
+    PodcastBrowseCategory.Music -> R.string.podcasts_category_music
+    PodcastBrowseCategory.Tech -> R.string.podcasts_category_tech
+    PodcastBrowseCategory.Comedy -> R.string.podcasts_category_comedy
+    PodcastBrowseCategory.News -> R.string.podcasts_category_news
+    PodcastBrowseCategory.TrueCrime -> R.string.podcasts_category_true_crime
+    PodcastBrowseCategory.Science -> R.string.podcasts_category_science
 }
 
 @Composable

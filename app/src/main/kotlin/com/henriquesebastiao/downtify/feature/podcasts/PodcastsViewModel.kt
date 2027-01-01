@@ -11,6 +11,7 @@ import com.henriquesebastiao.downtify.ui.common.LoadError
 import com.henriquesebastiao.downtify.ui.common.loadError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** Browseable discovery categories for podcasts (Top Charts + genre searches). */
+enum class PodcastBrowseCategory(val query: String?) {
+    TopCharts(null),
+    Music("music"),
+    Tech("technology"),
+    Comedy("comedy"),
+    News("news"),
+    TrueCrime("true crime"),
+    Science("science"),
+}
 
 data class PodcastsUiState(
     val loading: Boolean = true,
@@ -29,20 +41,28 @@ data class PodcastsUiState(
     val username: String = "",
     val signingIn: Boolean = false,
     val loginError: Boolean = false,
-    val searching: Boolean = false,
-    val searchDone: Boolean = false,
-    val searchResults: List<PodcastSearchResultDto> = emptyList(),
-    val busyUrl: String? = null,
+    val selectedCategory: PodcastBrowseCategory? = PodcastBrowseCategory.TopCharts,
+    val browseQuery: String = "",
+    val browseLoading: Boolean = false,
+    val browseDone: Boolean = false,
+    val browseResults: List<PodcastSearchResultDto> = emptyList(),
+    val busyKey: String? = null,
 )
 
 sealed interface PodcastsMessage {
     data class Subscribed(val name: String) : PodcastsMessage
+    data object AlreadySubscribed : PodcastsMessage
     data object Unsubscribed : PodcastsMessage
     data object NeedsLogin : PodcastsMessage
     data object Failed : PodcastsMessage
 }
 
-/** The shows the server is subscribed to, plus in-app search/subscribe/unsubscribe via the web session cookie. */
+private sealed interface PendingSubscribe {
+    data class Item(val item: PodcastSearchResultDto) : PendingSubscribe
+    data class Url(val url: String) : PendingSubscribe
+}
+
+/** The shows the server is subscribed to, plus browseable discovery and in-app subscribe/unsubscribe. */
 @HiltViewModel
 class PodcastsViewModel @Inject constructor(
     private val podcasts: PodcastsRepository,
@@ -59,6 +79,9 @@ class PodcastsViewModel @Inject constructor(
     private val messageChannel = Channel<PodcastsMessage>(Channel.BUFFERED)
     val messages: Flow<PodcastsMessage> = messageChannel.receiveAsFlow()
 
+    private var browseJob: Job? = null
+    private var pendingSubscribe: PendingSubscribe? = null
+
     init {
         viewModelScope.launch {
             server.webSessionCookie.collect { cookie ->
@@ -66,16 +89,32 @@ class PodcastsViewModel @Inject constructor(
             }
         }
         load(initial = true)
+        loadCategory(PodcastBrowseCategory.TopCharts)
     }
 
-    fun refresh() = load(initial = false)
+    fun refresh() {
+        load(initial = false)
+        if (state.value.shows.isEmpty()) {
+            val cat = state.value.selectedCategory
+            if (cat != null) loadCategory(cat, forceRefresh = true)
+        }
+    }
 
     fun signInWebSession(username: String, password: String, onSuccess: () -> Unit) {
         viewModelScope.launch {
             state.update { it.copy(signingIn = true, loginError = false) }
             val ok = server.signInWebSession(username, password)
             state.update { it.copy(signingIn = false, loginError = !ok, hasWebSession = ok || it.hasWebSession) }
-            if (ok) onSuccess()
+            if (ok) {
+                onSuccess()
+                val pending = pendingSubscribe
+                pendingSubscribe = null
+                when (pending) {
+                    is PendingSubscribe.Item -> subscribeItem(pending.item)
+                    is PendingSubscribe.Url -> subscribeUrl(pending.url)
+                    null -> Unit
+                }
+            }
         }
     }
 
@@ -83,61 +122,124 @@ class PodcastsViewModel @Inject constructor(
         state.update { it.copy(loginError = false) }
     }
 
-    fun clearSearch() {
-        state.update { it.copy(searching = false, searchDone = false, searchResults = emptyList()) }
+    fun dismissPendingSubscribe() {
+        pendingSubscribe = null
+    }
+
+    fun selectCategory(category: PodcastBrowseCategory) {
+        loadCategory(category)
+    }
+
+    fun ensureBrowseLoaded() {
+        val current = state.value
+        if (!current.browseLoading && current.browseResults.isEmpty()) {
+            loadCategory(current.selectedCategory ?: PodcastBrowseCategory.TopCharts)
+        }
     }
 
     fun searchPodcasts(query: String) {
         val q = query.trim()
-        if (q.isBlank()) return
-        if (q.startsWith("http://") || q.startsWith("https://")) {
-            subscribe(q, name = null)
+        if (q.isBlank()) {
+            loadCategory(PodcastBrowseCategory.TopCharts)
             return
         }
-        viewModelScope.launch {
-            state.update { it.copy(searching = true, searchDone = false) }
-            when (val result = podcasts.search(q)) {
-                is ServerResult.Ok -> state.update {
-                    it.copy(searching = false, searchDone = true, searchResults = result.value)
-                }
-
-                is ServerResult.Failed -> {
-                    state.update { it.copy(searching = false, searchDone = true) }
-                    if (result.status == 401 || result.status == 403) {
-                        messageChannel.send(PodcastsMessage.NeedsLogin)
-                    } else {
-                        messageChannel.send(PodcastsMessage.Failed)
-                    }
-                }
-
-                ServerResult.Unreachable -> {
-                    state.update { it.copy(searching = false, searchDone = true) }
-                    messageChannel.send(PodcastsMessage.Failed)
-                }
+        if (q.startsWith("http://") || q.startsWith("https://")) {
+            subscribeUrl(q)
+            return
+        }
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            state.update {
+                it.copy(
+                    selectedCategory = null,
+                    browseQuery = q,
+                    browseLoading = true,
+                    browseDone = false,
+                )
+            }
+            val results = podcasts.search(q)
+            state.update {
+                it.copy(
+                    browseLoading = false,
+                    browseDone = true,
+                    browseResults = results,
+                )
             }
         }
     }
 
-    fun subscribe(url: String, name: String?) {
+    fun subscribeItem(item: PodcastSearchResultDto) {
+        if (!state.value.hasWebSession) {
+            pendingSubscribe = PendingSubscribe.Item(item)
+            viewModelScope.launch { messageChannel.send(PodcastsMessage.NeedsLogin) }
+            return
+        }
+        val key = item.stableKey
         viewModelScope.launch {
-            state.update { it.copy(busyUrl = url) }
-            when (val result = podcasts.subscribe(url, name)) {
+            state.update { it.copy(busyKey = key) }
+            when (val result = podcasts.subscribeItem(item)) {
                 is ServerResult.Ok -> {
-                    messageChannel.send(PodcastsMessage.Subscribed(result.value.name.ifBlank { name ?: url }))
+                    messageChannel.send(PodcastsMessage.Subscribed(result.value.name.ifBlank { item.displayTitle }))
                     load(initial = false)
                 }
 
                 is ServerResult.Failed -> {
-                    if (result.status == 401 || result.status == 403) {
-                        messageChannel.send(PodcastsMessage.NeedsLogin)
-                    } else {
-                        messageChannel.send(PodcastsMessage.Failed)
+                    when (result.status) {
+                        401, 403 -> {
+                            pendingSubscribe = PendingSubscribe.Item(item)
+                            messageChannel.send(PodcastsMessage.NeedsLogin)
+                        }
+
+                        409 -> {
+                            messageChannel.send(PodcastsMessage.AlreadySubscribed)
+                            load(initial = false)
+                        }
+
+                        else -> messageChannel.send(PodcastsMessage.Failed)
                     }
                 }
 
                 ServerResult.Unreachable -> messageChannel.send(PodcastsMessage.Failed)
             }
-            state.update { it.copy(busyUrl = null) }
+            state.update { it.copy(busyKey = null) }
+        }
+    }
+
+    fun subscribeUrl(url: String) {
+        val clean = url.trim()
+        if (clean.isBlank()) return
+        if (!state.value.hasWebSession) {
+            pendingSubscribe = PendingSubscribe.Url(clean)
+            viewModelScope.launch { messageChannel.send(PodcastsMessage.NeedsLogin) }
+            return
+        }
+        viewModelScope.launch {
+            state.update { it.copy(busyKey = clean) }
+            when (val result = podcasts.subscribeUrl(clean)) {
+                is ServerResult.Ok -> {
+                    messageChannel.send(PodcastsMessage.Subscribed(result.value.name.ifBlank { clean }))
+                    load(initial = false)
+                }
+
+                is ServerResult.Failed -> {
+                    when (result.status) {
+                        401, 403 -> {
+                            pendingSubscribe = PendingSubscribe.Url(clean)
+                            messageChannel.send(PodcastsMessage.NeedsLogin)
+                        }
+
+                        409 -> {
+                            messageChannel.send(PodcastsMessage.AlreadySubscribed)
+                            load(initial = false)
+                        }
+
+                        else -> messageChannel.send(PodcastsMessage.Failed)
+                    }
+                }
+
+                ServerResult.Unreachable -> messageChannel.send(PodcastsMessage.Failed)
+            }
+            state.update { it.copy(busyKey = null) }
         }
     }
 
@@ -158,6 +260,31 @@ class PodcastsViewModel @Inject constructor(
                 }
 
                 ServerResult.Unreachable -> messageChannel.send(PodcastsMessage.Failed)
+            }
+        }
+    }
+
+    private fun loadCategory(category: PodcastBrowseCategory, forceRefresh: Boolean = false) {
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            state.update {
+                it.copy(
+                    selectedCategory = category,
+                    browseQuery = "",
+                    browseLoading = true,
+                    browseDone = false,
+                )
+            }
+            val results = when (val q = category.query) {
+                null -> podcasts.topCharts(forceRefresh)
+                else -> podcasts.search(q)
+            }
+            state.update {
+                it.copy(
+                    browseLoading = false,
+                    browseDone = true,
+                    browseResults = results,
+                )
             }
         }
     }

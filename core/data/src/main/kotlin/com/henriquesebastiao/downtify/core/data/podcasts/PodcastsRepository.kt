@@ -6,7 +6,9 @@ import com.henriquesebastiao.downtify.core.model.EpisodeProgress
 import com.henriquesebastiao.downtify.core.model.PodcastEpisode
 import com.henriquesebastiao.downtify.core.model.PodcastShow
 import com.henriquesebastiao.downtify.core.network.ApiFactory
+import com.henriquesebastiao.downtify.core.network.PublicPodcastCatalog
 import com.henriquesebastiao.downtify.core.network.dto.PodcastPlaybackRequest
+import com.henriquesebastiao.downtify.core.network.dto.PodcastResolveRequest
 import com.henriquesebastiao.downtify.core.network.dto.PodcastSearchResultDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastSubscribeRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
@@ -23,11 +25,15 @@ data class ShowEpisodes(val show: PodcastShow, val episodes: List<PodcastEpisode
 
 /**
  * The server's podcasts: the shows it's subscribed to, their episodes, and this
- * user's place in each. A device can read all of that, download an episode on
- * demand and save progress; subscribing and removing are the web page's (admin).
+ * user's place in each. Discovery uses Apple's public podcast directory + Downtify's
+ * `/api/podcasts/search`, and subscribing/removing uses the unlocked web session cookie.
  */
 @Singleton
-class PodcastsRepository @Inject constructor(private val sessions: SessionStore, private val apis: ApiFactory) {
+class PodcastsRepository @Inject constructor(
+    private val sessions: SessionStore,
+    private val apis: ApiFactory,
+    private val publicCatalog: PublicPodcastCatalog,
+) {
     private val latest = MutableStateFlow<Map<Long, PodcastEpisode>>(emptyMap())
 
     /**
@@ -39,14 +45,74 @@ class PodcastsRepository @Inject constructor(private val sessions: SessionStore,
     suspend fun shows(): ServerResult<List<PodcastShow>> =
         callServer(sessions, apis) { api -> api.podcastShows().map { it.toModel() } }
 
-    suspend fun search(query: String): ServerResult<List<PodcastSearchResultDto>> =
-        callServer(sessions, apis) { api -> api.searchPodcasts(query.trim()) }
+    /** Top podcasts chart from Apple's public unauthenticated RSS feed. */
+    suspend fun topCharts(forceRefresh: Boolean = false): List<PodcastSearchResultDto> =
+        publicCatalog.topCharts(forceRefresh)
 
-    suspend fun subscribe(url: String, name: String? = null): ServerResult<PodcastShow> =
-        callServer(sessions, apis) { api ->
-            val clean = url.trim()
-            api.subscribePodcast(PodcastSubscribeRequest(url = clean, feedUrl = clean, name = name)).toModel()
+    /**
+     * Searches podcasts. Uses Downtify's `GET /api/podcasts/search?q=...` when the user has an
+     * active web session cookie, falling back seamlessly to Apple's public iTunes Search API so
+     * category browsing and search always work even before signing in.
+     */
+    suspend fun search(query: String): List<PodcastSearchResultDto> {
+        val clean = query.trim()
+        if (clean.isBlank()) return emptyList()
+        if (sessions.currentWebSessionCookie != null) {
+            val serverResult = callServer(sessions, apis) { api ->
+                PublicPodcastCatalog.parseServerSearch(api.searchPodcasts(clean))
+            }
+            if (serverResult is ServerResult.Ok && serverResult.value.isNotEmpty()) {
+                return serverResult.value
+            }
         }
+        return publicCatalog.search(clean)
+    }
+
+    /** Subscribes to a catalog/search result, resolving its RSS `feedUrl` from Apple ID if needed. */
+    suspend fun subscribeItem(item: PodcastSearchResultDto): ServerResult<PodcastShow> {
+        val resolved = if (!item.feedUrl.isNullOrBlank()) {
+            item
+        } else if (item.appleId.isNotBlank()) {
+            publicCatalog.lookupByAppleId(item.appleId) ?: return ServerResult.Failed(null)
+        } else {
+            return subscribeUrl(item.subscribeUrl)
+        }
+        val feedUrl = resolved.feedUrl?.takeIf { it.isNotBlank() } ?: return ServerResult.Failed(null)
+        val name = resolved.displayTitle.ifBlank { item.displayTitle }
+        if (name.isBlank()) return subscribeUrl(feedUrl)
+        return callServer(sessions, apis) { api ->
+            api.subscribePodcast(
+                PodcastSubscribeRequest(
+                    feedUrl = feedUrl,
+                    name = name,
+                    author = resolved.displayAuthor.ifBlank { item.displayAuthor },
+                    artworkUrl = (resolved.artworkUrl ?: item.artworkUrl).orEmpty(),
+                    sourceUrl = resolved.url?.takeIf { it.isNotBlank() } ?: feedUrl,
+                ),
+            ).toModel()
+        }
+    }
+
+    /** Resolves an arbitrary RSS feed URL or Spotify show link via the server, then subscribes. */
+    suspend fun subscribeUrl(rawUrl: String): ServerResult<PodcastShow> {
+        val clean = rawUrl.trim()
+        if (clean.isBlank()) return ServerResult.Failed(null)
+        return callServer(sessions, apis) { api ->
+            val info = api.resolvePodcast(PodcastResolveRequest(clean))
+            val feedUrl = info.feedUrl.ifBlank { clean }
+            val name = info.name.ifBlank { clean }
+            api.subscribePodcast(
+                PodcastSubscribeRequest(
+                    feedUrl = feedUrl,
+                    name = name,
+                    author = info.author,
+                    description = info.description,
+                    artworkUrl = info.artworkUrl,
+                    sourceUrl = info.sourceUrl.ifBlank { clean },
+                ),
+            ).toModel()
+        }
+    }
 
     suspend fun unsubscribe(showId: Long): ServerResult<Unit> =
         callServer(sessions, apis) { api ->

@@ -19,7 +19,8 @@ import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodeDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodesDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastPlaybackRequest
-import com.henriquesebastiao.downtify.core.network.dto.PodcastSearchResultDto
+import com.henriquesebastiao.downtify.core.network.dto.PodcastResolveRequest
+import com.henriquesebastiao.downtify.core.network.dto.PodcastResolveResponse
 import com.henriquesebastiao.downtify.core.network.dto.PodcastShowDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastSubscribeRequest
 import com.henriquesebastiao.downtify.core.network.dto.PrefetchRequestDto
@@ -83,7 +84,10 @@ interface WebApi {
     suspend fun setPodcastPlayback(@Path("id") episodeId: Long, @Body body: PodcastPlaybackRequest): PodcastEpisodeDto
 
     @GET("api/podcasts/search")
-    suspend fun searchPodcasts(@Query("query") query: String): List<PodcastSearchResultDto>
+    suspend fun searchPodcasts(@Query("q") query: String): JsonObject
+
+    @POST("api/podcasts/resolve")
+    suspend fun resolvePodcast(@Body body: PodcastResolveRequest): PodcastResolveResponse
 
     @POST("api/podcasts/subscribe")
     suspend fun subscribePodcast(@Body body: PodcastSubscribeRequest): PodcastShowDto

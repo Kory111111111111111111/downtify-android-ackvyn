@@ -12,18 +12,20 @@ import kotlinx.serialization.json.doubleOrNull
 /** Lenient parser for `GET /api/stats` so server shape variations never crash the client. */
 object StatsJson {
     fun parse(period: StatsPeriod, obj: JsonObject): ListeningStats {
-        val summary = obj["summary"] as? JsonObject ?: obj
+        val listening = obj["listening"] as? JsonObject
+            ?: obj["summary"] as? JsonObject
+            ?: obj
         return ListeningStats(
             period = period,
-            totalTracks = summary.int("total_tracks", "tracks_count", "tracks"),
-            totalAlbums = summary.int("total_albums", "albums_count", "albums"),
-            totalArtists = summary.int("total_artists", "artists_count", "artists"),
-            totalPlays = summary.int("total_plays", "plays", "play_count"),
-            totalListenSeconds = summary.long("total_listen_seconds", "listen_seconds", "total_duration_seconds"),
-            topTracks = rankItems(obj["top_tracks"] as? JsonArray),
-            topArtists = rankItems(obj["top_artists"] as? JsonArray),
-            topAlbums = rankItems(obj["top_albums"] as? JsonArray),
-            topGenres = rankItems(obj["top_genres"] as? JsonArray),
+            totalTracks = listening.int("tracks", "total_tracks", "tracks_count"),
+            totalAlbums = listening.int("albums", "total_albums", "albums_count"),
+            totalArtists = listening.int("artists", "total_artists", "artists_count"),
+            totalPlays = listening.int("plays", "total_plays", "play_count"),
+            totalListenSeconds = listening.long("seconds", "total_listen_seconds", "listen_seconds", "total_duration_seconds"),
+            topTracks = rankItems((listening["top_tracks"] ?: obj["top_tracks"]) as? JsonArray),
+            topArtists = rankItems((listening["top_artists"] ?: obj["top_artists"]) as? JsonArray),
+            topAlbums = rankItems((listening["top_albums"] ?: obj["top_albums"]) as? JsonArray),
+            topGenres = rankItems((listening["genres"] ?: listening["top_genres"] ?: obj["top_genres"]) as? JsonArray),
         )
     }
 
@@ -34,8 +36,8 @@ object StatsJson {
         StatsRankItem(
             name = name,
             subtitle = obj.string("artist").ifBlank { obj.string("subtitle") },
-            playCount = obj.int("play_count", "plays", "count"),
-            durationSeconds = obj.long("duration_seconds", "listen_seconds", "duration"),
+            playCount = obj.int("plays", "play_count", "count"),
+            durationSeconds = obj.long("seconds", "duration_seconds", "listen_seconds", "duration"),
             coverUrl = obj.string("cover_url").ifBlank { obj.string("image_url") },
         )
     }

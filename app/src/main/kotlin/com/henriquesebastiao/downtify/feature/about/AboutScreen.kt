@@ -47,6 +47,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.Tag
 import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
+import com.henriquesebastiao.downtify.ui.common.GroupTitle
 import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.RowAction
@@ -131,12 +132,6 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
                         action = RowAction.Click(actions.onCopyVersion, DowntifyIcons.Copy),
                     ),
                     GroupedRow(
-                        title = stringResource(R.string.about_source_upstream),
-                        summary = stringResource(R.string.about_source_body),
-                        icon = DowntifyIcons.Code,
-                        action = RowAction.Click(actions.onOpenSource, DowntifyIcons.OpenInNew),
-                    ),
-                    GroupedRow(
                         title = stringResource(R.string.about_source_ackvyn),
                         summary = stringResource(R.string.about_source_ackvyn_body),
                         icon = DowntifyIcons.Code,
@@ -159,6 +154,18 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
                         summary = stringResource(R.string.about_terms_body),
                         icon = DowntifyIcons.Terms,
                         action = RowAction.Click({ sheet = AboutSheet.Terms }),
+                    ),
+                ),
+            )
+
+            GroupTitle(stringResource(R.string.about_upstream_section))
+            GroupedList(
+                listOf(
+                    GroupedRow(
+                        title = stringResource(R.string.about_source_upstream),
+                        summary = stringResource(R.string.about_source_body),
+                        icon = DowntifyIcons.Code,
+                        action = RowAction.Click(actions.onOpenSource, DowntifyIcons.OpenInNew),
                     ),
                     GroupedRow(
                         title = stringResource(R.string.about_donate),

@@ -7,9 +7,12 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +62,8 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -117,6 +123,7 @@ import kotlin.math.roundToInt
 fun SettingsRoute(
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenCustomization: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -173,6 +180,7 @@ fun SettingsRoute(
             onShowPlaybackDetails = viewModel::setShowPlaybackDetails,
             onShowLyricsControls = viewModel::setShowLyricsControls,
             onOpenAbout = onOpenAbout,
+            onOpenCustomization = onOpenCustomization,
             onOpenLanguage = { openAppLanguageSettings(context) },
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
             onOfflineLimit = viewModel::setOfflineLimit,
@@ -220,6 +228,7 @@ data class SettingsActions(
     val onFont: (AppFont) -> Unit = {},
     val onFloatingNavBar: (Boolean) -> Unit = {},
     val onOpenAbout: () -> Unit = {},
+    val onOpenCustomization: () -> Unit = {},
     val onOpenLanguage: () -> Unit = {},
     val onDownloadWifiOnly: (Boolean) -> Unit = {},
     val onOfflineLimit: (Long) -> Unit = {},
@@ -249,9 +258,7 @@ data class SettingsActions(
 )
 
 private enum class SettingsDialog {
-    WifiQuality,
-    MobileQuality,
-    Font,
+    StreamingQuality,
     OfflineLimit,
     ReadAhead,
     StreamCache,
@@ -260,16 +267,20 @@ private enum class SettingsDialog {
     UpdateAvailable,
     VersionHistory,
     CastEngine,
-    AppIcon,
     SwipeRight,
     SwipeLeft,
-    PlayerArtwork,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    var playbackExpanded by rememberSaveable { mutableStateOf(true) }
+    var bufferingExpanded by rememberSaveable { mutableStateOf(false) }
+    var downloadsExpanded by rememberSaveable { mutableStateOf(true) }
+    var gesturesExpanded by rememberSaveable { mutableStateOf(true) }
+    var updatesExpanded by rememberSaveable { mutableStateOf(true) }
+    var serverExpanded by rememberSaveable { mutableStateOf(true) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -290,19 +301,57 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
         ) {
             ServerCard(state, onChangeServer = { dialog = SettingsDialog.Unpair }, onOpenWeb = actions.onOpenWeb)
 
-            GroupTitle(stringResource(R.string.settings_playback))
-            GroupedList(playbackRows(state, actions) { dialog = it })
-            Spacer(Modifier.height(Spacing.lg))
-            GroupedList(bufferRows(state, actions) { dialog = it })
+            CollapsibleSection(
+                title = stringResource(R.string.settings_playback),
+                expanded = playbackExpanded,
+                onToggle = { playbackExpanded = !playbackExpanded },
+            ) {
+                GroupedList(playbackRows(state, actions) { dialog = it })
+            }
 
-            GroupTitle(stringResource(R.string.settings_downloads))
-            GroupedList(downloadRows(state, actions) { dialog = it })
+            CollapsibleSection(
+                title = stringResource(R.string.settings_buffering),
+                expanded = bufferingExpanded,
+                onToggle = { bufferingExpanded = !bufferingExpanded },
+            ) {
+                GroupedList(bufferRows(state, actions) { dialog = it })
+            }
+
+            CollapsibleSection(
+                title = stringResource(R.string.settings_downloads),
+                expanded = downloadsExpanded,
+                onToggle = { downloadsExpanded = !downloadsExpanded },
+            ) {
+                GroupedList(downloadRows(state, actions) { dialog = it })
+            }
+
+            CollapsibleSection(
+                title = stringResource(R.string.settings_gestures_controls),
+                expanded = gesturesExpanded,
+                onToggle = { gesturesExpanded = !gesturesExpanded },
+            ) {
+                GroupedList(gestureRows(state, actions) { dialog = it })
+            }
 
             GroupTitle(stringResource(R.string.settings_appearance))
-            GroupedList(appearanceRows(state, actions) { dialog = it })
+            GroupedList(
+                listOf(
+                    GroupedRow(
+                        title = stringResource(R.string.settings_customize),
+                        summary = stringResource(R.string.settings_customize_summary),
+                        icon = DowntifyIcons.Palette,
+                        action = RowAction.Click(actions.onOpenCustomization, DowntifyIcons.ChevronRight),
+                    ),
+                ),
+            )
 
-            GroupTitle(stringResource(R.string.settings_updates))
-            GroupedList(updateRows(state, actions) { dialog = it })
+            CollapsibleSection(
+                title = stringResource(R.string.settings_updates),
+                expanded = updatesExpanded,
+                onToggle = { updatesExpanded = !updatesExpanded },
+            ) {
+                GroupedList(updateRows(state, actions) { dialog = it })
+            }
 
             GroupTitle(stringResource(R.string.settings_about))
             GroupedList(
@@ -317,72 +366,48 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                 ),
             )
 
-            GroupTitle(stringResource(R.string.settings_server))
-            GroupedList(
-                listOf(
-                    GroupedRow(
-                        title = stringResource(R.string.settings_client_certificate),
-                        summary = state.clientCertificate ?: stringResource(R.string.settings_client_certificate_none),
-                        summaryValues = listOfNotNull(state.clientCertificate),
-                        icon = DowntifyIcons.Terms,
-                        action = RowAction.Click({
-                            if (state.clientCertificate != null) {
-                                dialog = SettingsDialog.ClientCertificate
-                            } else {
-                                actions.onSelectClientCertificate()
-                            }
-                        }),
+            CollapsibleSection(
+                title = stringResource(R.string.settings_server),
+                expanded = serverExpanded,
+                onToggle = { serverExpanded = !serverExpanded },
+            ) {
+                GroupedList(
+                    listOf(
+                        GroupedRow(
+                            title = stringResource(R.string.settings_client_certificate),
+                            summary = state.clientCertificate ?: stringResource(R.string.settings_client_certificate_none),
+                            summaryValues = listOfNotNull(state.clientCertificate),
+                            icon = DowntifyIcons.Terms,
+                            action = RowAction.Click({
+                                if (state.clientCertificate != null) {
+                                    dialog = SettingsDialog.ClientCertificate
+                                } else {
+                                    actions.onSelectClientCertificate()
+                                }
+                            }),
+                        ),
+                        GroupedRow(
+                            title = stringResource(R.string.settings_unpair),
+                            summary = stringResource(R.string.settings_unpair_body),
+                            icon = DowntifyIcons.Unpair,
+                            destructive = true,
+                            action = RowAction.Click({ dialog = SettingsDialog.Unpair }),
+                        ),
                     ),
-                    GroupedRow(
-                        title = stringResource(R.string.settings_unpair),
-                        summary = stringResource(R.string.settings_unpair_body),
-                        icon = DowntifyIcons.Unpair,
-                        destructive = true,
-                        action = RowAction.Click({ dialog = SettingsDialog.Unpair }),
-                    ),
-                ),
-            )
+                )
+            }
             Spacer(Modifier.height(Spacing.xl))
         }
     }
 
     when (dialog) {
-        SettingsDialog.WifiQuality -> ChoiceDialog(
-            title = stringResource(R.string.settings_quality_wifi),
+        SettingsDialog.StreamingQuality -> StreamingQualityDialog(
             options = state.qualityOptions,
-            selected = state.settings.wifiQuality,
-            label = { qualityLabel(it) },
-            values = { qualityValues(it) },
-            onSelect = actions.onWifiQuality,
-            onDismiss = { dialog = null },
-        )
-
-        SettingsDialog.MobileQuality -> ChoiceDialog(
-            title = stringResource(R.string.settings_quality_mobile),
-            options = state.qualityOptions,
-            selected = state.settings.mobileQuality,
-            label = { qualityLabel(it) },
-            values = { qualityValues(it) },
-            onSelect = actions.onMobileQuality,
-            onDismiss = { dialog = null },
-        )
-
-        SettingsDialog.Font -> ChoiceDialog(
-            title = stringResource(R.string.settings_font),
-            options = AppFont.entries,
-            selected = state.settings.font,
-            label = { stringResource(it.label) },
-            labelFont = { it.previewFamily },
-            onSelect = actions.onFont,
-            onDismiss = { dialog = null },
-        )
-
-        SettingsDialog.AppIcon -> AppIconDialog(
-            selected = state.settings.appIcon,
-            onSelect = {
-                actions.onAppIcon(it)
-                dialog = null
-            },
+            wifiQuality = state.settings.wifiQuality,
+            mobileQuality = state.settings.mobileQuality,
+            transcodingAvailable = state.transcoding.available,
+            onWifiQuality = actions.onWifiQuality,
+            onMobileQuality = actions.onMobileQuality,
             onDismiss = { dialog = null },
         )
 
@@ -401,22 +426,6 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             selected = state.settings.swipeLeftAction,
             label = { stringResource(it.label) },
             onSelect = actions.onSwipeLeftAction,
-            onDismiss = { dialog = null },
-        )
-
-        SettingsDialog.PlayerArtwork -> ChoiceDialog(
-            title = stringResource(R.string.settings_player_artwork),
-            options = PlayerArtworkStyle.entries,
-            selected = state.settings.playerArtworkStyle,
-            label = {
-                stringResource(
-                    when (it) {
-                        PlayerArtworkStyle.Cover -> R.string.settings_player_artwork_cover
-                        PlayerArtworkStyle.Vinyl -> R.string.settings_player_artwork_vinyl
-                    },
-                )
-            },
-            onSelect = actions.onPlayerArtworkStyle,
             onDismiss = { dialog = null },
         )
 
@@ -616,69 +625,77 @@ private fun playbackRows(
     state: SettingsUiState,
     actions: SettingsActions,
     open: (SettingsDialog) -> Unit,
-): List<GroupedRow> = listOfNotNull(
-    GroupedRow(
-        title = stringResource(R.string.settings_normalize_volume),
-        summary = stringResource(R.string.settings_normalize_volume_hint),
-        icon = DowntifyIcons.Graphic,
-        action = RowAction.Toggle(state.settings.normalizeVolume, actions.onNormalizeVolume),
-    ),
-    if (state.settings.normalizeVolume) {
-        GroupedRow(
-            title = stringResource(R.string.settings_normalization_level),
-            summary = stringResource(R.string.settings_normalization_level_hint),
-            action = RowAction.Control {
-                ChoiceGroup(
-                    options = NormalizationLevel.entries,
-                    selected = state.settings.normalizationLevel,
-                    label = { level ->
-                        stringResource(
-                            when (level) {
-                                NormalizationLevel.Normal -> R.string.settings_normalization_normal
-                                NormalizationLevel.Louder -> R.string.settings_normalization_louder
-                                NormalizationLevel.Maximum -> R.string.settings_normalization_maximum
-                            },
-                        )
-                    },
-                    onSelect = actions.onNormalizationLevel,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-            },
-        )
+): List<GroupedRow> {
+    val wifiLabel = qualityLabel(state.settings.wifiQuality)
+    val mobileLabel = if (state.transcoding.available) {
+        qualityLabel(state.settings.mobileQuality)
     } else {
-        null
-    },
-    GroupedRow(
-        title = stringResource(R.string.settings_quality_wifi),
-        summary = qualitySummary(state.settings.wifiQuality),
-        summaryValues = qualityValues(state.settings.wifiQuality),
-        icon = DowntifyIcons.Wifi,
-        action = RowAction.Click({ open(SettingsDialog.WifiQuality) }),
-    ),
-    GroupedRow(
-        title = stringResource(R.string.settings_quality_mobile),
-        summary = if (state.transcoding.available) {
-            qualitySummary(state.settings.mobileQuality)
-        } else {
-            stringResource(R.string.settings_quality_no_transcoding)
-        },
-        summaryValues = if (state.transcoding.available) qualityValues(state.settings.mobileQuality) else emptyList(),
-        icon = DowntifyIcons.Cellular,
-        enabled = state.transcoding.available,
-        action = RowAction.Click({ open(SettingsDialog.MobileQuality) }),
-    ),
-    GroupedRow(
-        title = stringResource(R.string.settings_cast_engine),
-        summary = stringResource(
-            when (state.settings.castEngine) {
-                CastEngine.Auto -> R.string.settings_cast_engine_auto_summary
-                CastEngine.Native -> R.string.settings_cast_engine_native_summary
-            },
+        stringResource(R.string.settings_quality_original)
+    }
+    return listOfNotNull(
+        GroupedRow(
+            title = stringResource(R.string.settings_streaming_quality),
+            summary = stringResource(R.string.settings_streaming_quality_summary, wifiLabel, mobileLabel),
+            summaryValues = listOf(wifiLabel, mobileLabel),
+            icon = DowntifyIcons.Wifi,
+            action = RowAction.Click({ open(SettingsDialog.StreamingQuality) }),
         ),
-        icon = DowntifyIcons.Cast,
-        action = RowAction.Click({ open(SettingsDialog.CastEngine) }),
-    ),
-)
+        GroupedRow(
+            title = stringResource(R.string.settings_normalize_volume),
+            summary = stringResource(R.string.settings_normalize_volume_hint),
+            icon = DowntifyIcons.Graphic,
+            action = RowAction.Toggle(state.settings.normalizeVolume, actions.onNormalizeVolume),
+        ),
+        if (state.settings.normalizeVolume) {
+            GroupedRow(
+                title = stringResource(R.string.settings_normalization_level),
+                summary = stringResource(R.string.settings_normalization_level_hint),
+                action = RowAction.Control {
+                    ChoiceGroup(
+                        options = NormalizationLevel.entries,
+                        selected = state.settings.normalizationLevel,
+                        label = { level ->
+                            stringResource(
+                                when (level) {
+                                    NormalizationLevel.Normal -> R.string.settings_normalization_normal
+                                    NormalizationLevel.Louder -> R.string.settings_normalization_louder
+                                    NormalizationLevel.Maximum -> R.string.settings_normalization_maximum
+                                },
+                            )
+                        },
+                        onSelect = actions.onNormalizationLevel,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    )
+                },
+            )
+        } else {
+            null
+        },
+        GroupedRow(
+            title = stringResource(R.string.settings_show_playback_details),
+            summary = stringResource(R.string.settings_show_playback_details_summary),
+            icon = DowntifyIcons.Info,
+            action = RowAction.Toggle(state.settings.showPlaybackDetails, actions.onShowPlaybackDetails),
+        ),
+        GroupedRow(
+            title = stringResource(R.string.settings_show_lyrics_controls),
+            summary = stringResource(R.string.settings_show_lyrics_controls_summary),
+            icon = DowntifyIcons.Lyrics,
+            action = RowAction.Toggle(state.settings.showLyricsControls, actions.onShowLyricsControls),
+        ),
+        GroupedRow(
+            title = stringResource(R.string.settings_cast_engine),
+            summary = stringResource(
+                when (state.settings.castEngine) {
+                    CastEngine.Auto -> R.string.settings_cast_engine_auto_summary
+                    CastEngine.Native -> R.string.settings_cast_engine_native_summary
+                },
+            ),
+            icon = DowntifyIcons.Cast,
+            action = RowAction.Click({ open(SettingsDialog.CastEngine) }),
+        ),
+    )
+}
 
 @Composable
 private fun downloadRows(
@@ -796,154 +813,155 @@ private fun CacheLimitDialog(current: Int, onSelect: (Int) -> Unit, onDismiss: (
 }
 
 @Composable
-private fun appearanceRows(
+private fun CollapsibleSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 0f else -90f,
+        label = "section-chevron",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(start = Spacing.screen + Spacing.md, end = Spacing.screen, top = Spacing.xl, bottom = Spacing.sm),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
+        )
+        Icon(
+            painterResource(DowntifyIcons.Collapse),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(rotation),
+        )
+    }
+    AnimatedVisibility(visible = expanded) {
+        content()
+    }
+}
+
+@Composable
+private fun gestureRows(
     state: SettingsUiState,
     actions: SettingsActions,
     open: (SettingsDialog) -> Unit,
-): List<GroupedRow> = buildList {
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_theme),
-            summary = stringResource(R.string.settings_theme_body),
-            icon = DowntifyIcons.DarkMode,
-            action = RowAction.Control {
+): List<GroupedRow> = listOf(
+    GroupedRow(
+        title = stringResource(R.string.settings_swipe_gestures),
+        summary = stringResource(R.string.settings_swipe_gestures_body),
+        icon = DowntifyIcons.AddToQueue,
+        action = RowAction.Toggle(state.settings.swipeGesturesEnabled, actions.onSwipeGesturesEnabled),
+    ),
+    GroupedRow(
+        title = stringResource(R.string.settings_swipe_right),
+        summary = stringResource(state.settings.swipeRightAction.label),
+        icon = DowntifyIcons.AddToQueue,
+        action = RowAction.Click({ open(SettingsDialog.SwipeRight) }),
+        enabled = state.settings.swipeGesturesEnabled,
+    ),
+    GroupedRow(
+        title = stringResource(R.string.settings_swipe_left),
+        summary = stringResource(state.settings.swipeLeftAction.label),
+        icon = DowntifyIcons.Favorite,
+        action = RowAction.Click({ open(SettingsDialog.SwipeLeft) }),
+        enabled = state.settings.swipeGesturesEnabled,
+    ),
+)
+
+@Composable
+private fun StreamingQualityDialog(
+    options: List<StreamQuality>,
+    wifiQuality: StreamQuality,
+    mobileQuality: StreamQuality,
+    transcodingAvailable: Boolean,
+    onWifiQuality: (StreamQuality) -> Unit,
+    onMobileQuality: (StreamQuality) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var editingMobile by rememberSaveable { mutableStateOf(false) }
+    val selected = if (editingMobile) mobileQuality else wifiQuality
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_streaming_quality)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 ChoiceGroup(
-                    options = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark),
-                    selected = state.settings.theme,
-                    label = { stringResource(it.label) },
-                    onSelect = actions.onTheme,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    options = listOf(false, true),
+                    selected = editingMobile,
+                    label = { mobile ->
+                        stringResource(
+                            if (mobile) {
+                                R.string.settings_streaming_quality_mobile_tab
+                            } else {
+                                R.string.settings_streaming_quality_wifi_tab
+                            },
+                        )
+                    },
+                    onSelect = { editingMobile = it },
                 )
-            },
-        ),
+                if (editingMobile && !transcodingAvailable) {
+                    Text(
+                        stringResource(R.string.settings_quality_no_transcoding),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Column(
+                        Modifier
+                            .heightIn(max = 320.dp)
+                            .selectableGroup()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        options.forEach { option ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .selectable(selected = option == selected, role = Role.RadioButton) {
+                                        if (editingMobile) onMobileQuality(option) else onWifiQuality(option)
+                                    }
+                                    .heightIn(min = 48.dp)
+                                    .padding(vertical = Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                            ) {
+                                RadioButton(selected = option == selected, onClick = null)
+                                Text(
+                                    withDataValues(qualityLabel(option), qualityValues(option)),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        },
     )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        add(
-            GroupedRow(
-                title = stringResource(R.string.settings_dynamic_color),
-                summary = stringResource(R.string.settings_dynamic_color_body),
-                icon = DowntifyIcons.Palette,
-                action = RowAction.Toggle(state.settings.dynamicColor, actions.onDynamicColor),
-            ),
-        )
-    }
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_amoled),
-            summary = stringResource(R.string.settings_amoled_body),
-            icon = DowntifyIcons.Contrast,
-            action = RowAction.Toggle(state.settings.amoled, actions.onAmoled),
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_font),
-            summary = stringResource(state.settings.font.label),
-            icon = DowntifyIcons.Font,
-            action = RowAction.Click({ open(SettingsDialog.Font) }),
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_app_icon),
-            summary = stringResource(state.settings.appIcon.label),
-            icon = DowntifyIcons.Palette,
-            action = RowAction.Click({ open(SettingsDialog.AppIcon) }),
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_player_artwork),
-            summary = stringResource(
-                when (state.settings.playerArtworkStyle) {
-                    PlayerArtworkStyle.Cover -> R.string.settings_player_artwork_cover
-                    PlayerArtworkStyle.Vinyl -> R.string.settings_player_artwork_vinyl
-                },
-            ),
-            icon = DowntifyIcons.Album,
-            action = RowAction.Click({ open(SettingsDialog.PlayerArtwork) }),
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_vinyl_wear),
-            summary = stringResource(R.string.settings_vinyl_wear_summary),
-            icon = DowntifyIcons.History,
-            action = RowAction.Toggle(state.settings.vinylWearEnabled, actions.onVinylWearEnabled),
-            enabled = state.settings.playerArtworkStyle == PlayerArtworkStyle.Vinyl,
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_show_playback_details),
-            summary = stringResource(R.string.settings_show_playback_details_summary),
-            icon = DowntifyIcons.Info,
-            action = RowAction.Toggle(state.settings.showPlaybackDetails, actions.onShowPlaybackDetails),
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_show_lyrics_controls),
-            summary = stringResource(R.string.settings_show_lyrics_controls_summary),
-            icon = DowntifyIcons.Lyrics,
-            action = RowAction.Toggle(state.settings.showLyricsControls, actions.onShowLyricsControls),
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_floating_nav_bar),
-            summary = stringResource(R.string.settings_floating_nav_bar_body),
-            icon = DowntifyIcons.FloatingBar,
-            action = RowAction.Toggle(state.settings.floatingNavBar, actions.onFloatingNavBar),
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_swipe_gestures),
-            summary = stringResource(R.string.settings_swipe_gestures_body),
-            icon = DowntifyIcons.AddToQueue,
-            action = RowAction.Toggle(state.settings.swipeGesturesEnabled, actions.onSwipeGesturesEnabled),
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_swipe_right),
-            summary = stringResource(state.settings.swipeRightAction.label),
-            icon = DowntifyIcons.AddToQueue,
-            action = RowAction.Click({ open(SettingsDialog.SwipeRight) }),
-            enabled = state.settings.swipeGesturesEnabled,
-        ),
-    )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_swipe_left),
-            summary = stringResource(state.settings.swipeLeftAction.label),
-            icon = DowntifyIcons.Favorite,
-            action = RowAction.Click({ open(SettingsDialog.SwipeLeft) }),
-            enabled = state.settings.swipeGesturesEnabled,
-        ),
-    )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        add(
-            GroupedRow(
-                title = stringResource(R.string.settings_language),
-                summary = stringResource(R.string.settings_language_summary, currentLanguageName()),
-                icon = DowntifyIcons.Language,
-                action = RowAction.Click(actions.onOpenLanguage, DowntifyIcons.OpenInNew),
-            ),
-        )
-    }
 }
 
 /** The name of the language the app shows now, in that language. */
 @Composable
-private fun currentLanguageName(): String {
+internal fun currentLanguageName(): String {
     val locale = LocalLocale.current.platformLocale
     return locale.getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
 }
 
 /** Android 13+ keeps a language per app; its screen is where the user picks it. */
-private fun openAppLanguageSettings(context: Context) {
+internal fun openAppLanguageSettings(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -951,7 +969,7 @@ private fun openAppLanguageSettings(context: Context) {
 }
 
 @Composable
-private fun <T> ChoiceDialog(
+internal fun <T> ChoiceDialog(
     title: String,
     options: List<T>,
     selected: T,
@@ -1027,7 +1045,7 @@ private val StreamFormat.displayName: String
         StreamFormat.Mp3 -> "MP3"
     }
 
-private val AppFont.label: Int
+internal val AppFont.label: Int
     get() = when (this) {
         AppFont.Downtify -> R.string.settings_font_downtify
         AppFont.System -> R.string.settings_font_system
@@ -1035,14 +1053,14 @@ private val AppFont.label: Int
     }
 
 /** Each option in its own typeface, so the list is its own preview. */
-private val AppFont.previewFamily: FontFamily
+internal val AppFont.previewFamily: FontFamily
     get() = when (this) {
         AppFont.Downtify -> DmSans
         AppFont.System -> FontFamily.Default
         AppFont.GoogleSansFlex -> GoogleSansFlex
     }
 
-private val ThemeMode.label: Int
+internal val ThemeMode.label: Int
     get() = when (this) {
         ThemeMode.System -> R.string.settings_theme_system
         ThemeMode.Dark -> R.string.settings_theme_dark
@@ -1412,7 +1430,7 @@ private fun limitLabel(bytes: Long): String = if (bytes == OfflinePlanner.UNLIMI
     formatBytes(bytes)
 }
 
-private val AppIcon.label: Int
+internal val AppIcon.label: Int
     get() = when (this) {
         AppIcon.Classic -> R.string.settings_app_icon_classic
         AppIcon.Pulse -> R.string.settings_app_icon_pulse
@@ -1450,7 +1468,7 @@ private val AppIcon.previewForeground: Int
     }
 
 @Composable
-private fun AppIconDialog(selected: AppIcon, onSelect: (AppIcon) -> Unit, onDismiss: () -> Unit) {
+internal fun AppIconDialog(selected: AppIcon, onSelect: (AppIcon) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_app_icon)) },

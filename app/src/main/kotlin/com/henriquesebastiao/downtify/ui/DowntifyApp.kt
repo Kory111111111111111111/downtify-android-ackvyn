@@ -107,6 +107,7 @@ import com.henriquesebastiao.downtify.feature.podcasts.PodcastsRoute
 import com.henriquesebastiao.downtify.feature.podcasts.ShowRoute
 import com.henriquesebastiao.downtify.feature.search.SearchNavigation
 import com.henriquesebastiao.downtify.feature.search.SearchRoute
+import com.henriquesebastiao.downtify.feature.settings.CustomizationRoute
 import com.henriquesebastiao.downtify.feature.settings.SettingsRoute
 import com.henriquesebastiao.downtify.feature.similar.SimilarRoute as SimilarScreenRoute
 import com.henriquesebastiao.downtify.feature.trash.MoveToTrashHost
@@ -120,6 +121,7 @@ import com.henriquesebastiao.downtify.ui.navigation.AlbumRoute
 import com.henriquesebastiao.downtify.ui.navigation.AppDrawer
 import com.henriquesebastiao.downtify.ui.navigation.ArtistRoute as ArtistDestination
 import com.henriquesebastiao.downtify.ui.navigation.ChartsRoute as ChartsDestination
+import com.henriquesebastiao.downtify.ui.navigation.CustomizationRoute as CustomizationDestination
 import com.henriquesebastiao.downtify.ui.navigation.DiscoverRoute as DiscoverDestination
 import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsDestination
 import com.henriquesebastiao.downtify.ui.navigation.MonitorRoute as MonitorDestination
@@ -197,6 +199,7 @@ private fun MainShell() {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var currentTab by rememberSaveable { mutableStateOf(TopLevelDestination.Home) }
     val onSettings = destination?.hasRoute<SettingsDestination>() == true ||
+        destination?.hasRoute<CustomizationDestination>() == true ||
         destination?.hasRoute<AboutDestination>() == true ||
         destination?.hasRoute<LicenseDestination>() == true
 
@@ -450,7 +453,11 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             SettingsRoute(
                 onBack = navController::popBackStack,
                 onOpenAbout = { navController.navigate(AboutDestination) },
+                onOpenCustomization = { navController.navigate(CustomizationDestination) },
             )
+        }
+        composable<CustomizationDestination> {
+            CustomizationRoute(onBack = navController::popBackStack)
         }
         composable<AboutDestination> {
             AboutRoute(

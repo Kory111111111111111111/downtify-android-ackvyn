@@ -31,6 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -47,6 +50,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.StatsPeriod
 import com.henriquesebastiao.downtify.core.model.StatsRankItem
 import com.henriquesebastiao.downtify.ui.common.SkeletonList
+import com.henriquesebastiao.downtify.ui.common.WebSessionLoginDialog
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
@@ -56,13 +60,27 @@ fun StatsRoute(
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showLogin by remember { mutableStateOf(false) }
     StatsScreen(
         state = state,
         onBack = onBack,
         onSelectPeriod = viewModel::selectPeriod,
         onRefresh = viewModel::refresh,
+        onRequestLogin = {
+            viewModel.clearLoginError()
+            showLogin = true
+        },
         modifier = modifier,
     )
+    if (showLogin) {
+        WebSessionLoginDialog(
+            busy = state.signingIn,
+            error = state.loginError,
+            initialUsername = state.username,
+            onSubmit = { u, p -> viewModel.signInWebSession(u, p) { showLogin = false } },
+            onDismiss = { showLogin = false },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
@@ -72,6 +90,7 @@ fun StatsScreen(
     onBack: () -> Unit,
     onSelectPeriod: (StatsPeriod) -> Unit,
     onRefresh: () -> Unit,
+    onRequestLogin: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -111,6 +130,22 @@ fun StatsScreen(
                 rows = 6,
                 modifier = Modifier.padding(padding),
             )
+
+            state.needsLogin -> Column(
+                Modifier.fillMaxSize().padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                EmptyState(
+                    icon = DowntifyIcons.History,
+                    title = stringResource(R.string.nav_stats),
+                    body = stringResource(R.string.web_session_body),
+                    hero = true,
+                )
+                Button(onClick = onRequestLogin, modifier = Modifier.padding(top = Spacing.md)) {
+                    Text(stringResource(R.string.web_session_unlock))
+                }
+            }
 
             state.failed -> Column(
                 Modifier.fillMaxSize().padding(padding),

@@ -48,9 +48,13 @@ class DrawerViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), DrawerStatusState())
 
-    val statsEnabled: StateFlow<Boolean> = server.serverInfo
-        .map { it?.capabilities?.stats == true }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), false)
+    // Stats is always reachable in the sidebar: uses CLIENT capability when supported, or prompts inline web login.
+    val statsEnabled: StateFlow<Boolean> = combine(
+        server.serverInfo,
+        server.webSessionCookie,
+    ) { info, cookie ->
+        info?.capabilities?.stats == true || cookie != null || true
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), true)
 
     fun refreshSync() = sync.requestSync(refresh = true)
 }

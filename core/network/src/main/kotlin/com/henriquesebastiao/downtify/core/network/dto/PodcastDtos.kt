@@ -72,10 +72,11 @@ data class PodcastPlaybackRequest(
     val played: Boolean? = null,
 )
 
-/** A podcast show search result from `GET /api/podcasts/search`. */
+/** A podcast show search or directory result (from Downtify or Apple's public catalog). */
 @Serializable
 data class PodcastSearchResultDto(
     val id: String = "",
+    val appleId: String = "",
     val name: String = "",
     val title: String? = null,
     val author: String? = null,
@@ -87,14 +88,37 @@ data class PodcastSearchResultDto(
     val displayTitle: String get() = name.ifBlank { title.orEmpty() }
     val displayAuthor: String get() = author?.takeIf { it.isNotBlank() } ?: artist.orEmpty()
     val subscribeUrl: String get() = feedUrl?.takeIf { it.isNotBlank() } ?: url.orEmpty()
+    val stableKey: String get() = feedUrl?.takeIf { it.isNotBlank() }
+        ?: appleId.ifBlank { id.ifBlank { displayTitle } }
 }
 
-/** Request body for `POST /api/podcasts/subscribe`. */
+/** Request body for `POST /api/podcasts/resolve`. */
+@Serializable
+data class PodcastResolveRequest(
+    val url: String,
+)
+
+/** Response body from `POST /api/podcasts/resolve`. */
+@Serializable
+data class PodcastResolveResponse(
+    @SerialName("feed_url") val feedUrl: String = "",
+    val name: String = "",
+    val author: String = "",
+    val description: String = "",
+    @SerialName("artwork_url") val artworkUrl: String = "",
+    @SerialName("source_url") val sourceUrl: String = "",
+    @SerialName("already_subscribed") val alreadySubscribed: Boolean = false,
+)
+
+/** Request body for `POST /api/podcasts/subscribe` (requires `feed_url` and `name`). */
 @Serializable
 data class PodcastSubscribeRequest(
-    val url: String,
-    @SerialName("feed_url") val feedUrl: String? = null,
-    val name: String? = null,
+    @SerialName("feed_url") val feedUrl: String,
+    val name: String,
+    val author: String = "",
+    val description: String = "",
+    @SerialName("artwork_url") val artworkUrl: String = "",
+    @SerialName("source_url") val sourceUrl: String = feedUrl,
 )
 
 /** Request body for `POST /api/auth/login`. */

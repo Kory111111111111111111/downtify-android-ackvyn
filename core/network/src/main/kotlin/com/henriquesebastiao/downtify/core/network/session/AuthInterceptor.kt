@@ -80,6 +80,9 @@ class AuthInterceptor @Inject constructor(private val store: SessionStore) : Int
         if (path.contains("/api/monitor/playlists") && method != "GET") {
             return true
         }
+        if (path.contains("/api/stats")) {
+            return true
+        }
         return false
     }
 

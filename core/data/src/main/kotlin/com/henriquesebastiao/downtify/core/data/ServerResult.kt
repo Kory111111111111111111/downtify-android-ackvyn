@@ -50,10 +50,11 @@ internal suspend fun <T> callServer(
 internal suspend fun <T> callDowntifyApi(
     sessions: SessionStore,
     apis: ApiFactory,
+    patient: Boolean = false,
     block: suspend (DowntifyApi) -> T,
 ): ServerResult<T> {
     val session = sessions.current ?: return ServerResult.Unreachable
-    val api = apis.create(session.baseUrl)
+    val api = if (patient) apis.createPatient(session.baseUrl) else apis.create(session.baseUrl)
     return try {
         ServerResult.Ok(block(api))
     } catch (e: HttpException) {
