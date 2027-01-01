@@ -16,7 +16,9 @@ import com.henriquesebastiao.downtify.core.data.loudness.LoudnessProfiles
 
 @UnstableApi
 internal fun createPlaybackPlayer(
-    context: Context, audioDataSource: DataSource.Factory, loudness: LoudnessProfiles,
+    context: Context,
+    audioDataSource: DataSource.Factory,
+    loudness: LoudnessProfiles,
 ): ExoPlayer {
     val normalizer = NormalizationAudioProcessor(
         gainForTrack = loudness::gainDb,
@@ -48,6 +50,4 @@ internal fun createPlaybackPlayer(
         .setSeekForwardIncrementMs(PlaybackService.SKIP_FORWARD_MS)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()
-
 }
-

@@ -59,7 +59,7 @@ internal class CastTransferCoordinator(
                 prepareAndLoad(current, request)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (error: Throwable) {
+            } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
                 if (selected && revision == request) {
                     val detail = error.message?.takeIf { !it.contains("http", ignoreCase = true) }
                     fail("unexpected ${error.javaClass.simpleName}${detail?.let { ": $it" }.orEmpty()}")

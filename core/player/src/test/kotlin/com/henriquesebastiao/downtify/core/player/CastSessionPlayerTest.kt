@@ -218,6 +218,7 @@ class CastSessionPlayerTest {
         assertEquals(1, player.pendingState?.snapshot?.index)
         assertEquals(12_000L, player.pendingState?.snapshot?.positionMs)
     }
+
     @Test fun `sequential removals use controller masked coordinates while signing`() {
         val (player, backing) = remoteQueue(index = 1, logicalIndexOf = { it + 2 })
         // MediaController masks its timeline synchronously: after removing window slot zero,
@@ -238,7 +239,6 @@ class CastSessionPlayerTest {
         assertEquals(0, player.pendingState?.snapshot?.index)
         assertEquals(12_000L, player.pendingState?.snapshot?.positionMs)
     }
-
 
     @Test fun `settled remote shuffle toggles update logical state and notify session listeners`() {
         val (player, backing) = remoteQueue(index = 1)

@@ -42,9 +42,11 @@ class UpdateSafetyTest {
         assertTrue(AppUpdateManager.isReleaseAssetUrl(asset.toHttpUrl()))
         assertTrue(AppUpdateManager.isAllowedUpdateUrl(AppUpdateManager.LATEST_RELEASE_URL.toHttpUrl()))
         val cdn = "https://release-assets.githubusercontent.com"
-        assertTrue(AppUpdateManager.isAllowedUpdateUrl(
-            "$cdn/github-production-release-asset/1/file?token=value".toHttpUrl(),
-        ))
+        assertTrue(
+            AppUpdateManager.isAllowedUpdateUrl(
+                "$cdn/github-production-release-asset/1/file?token=value".toHttpUrl(),
+            ),
+        )
         listOf(
             asset.replace("https://", "http://"),
             asset.replace("github.com", "github.com.evil.test"),

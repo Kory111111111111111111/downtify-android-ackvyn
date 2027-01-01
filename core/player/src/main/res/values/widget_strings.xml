@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="widget_compact_name">Downtify compact player</string>
     <string name="widget_expanded_name">Downtify player</string>
     <string name="widget_cover_name">Downtify cover art</string>

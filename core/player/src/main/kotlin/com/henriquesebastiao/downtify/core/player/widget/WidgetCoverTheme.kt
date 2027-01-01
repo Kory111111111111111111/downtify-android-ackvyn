@@ -114,12 +114,7 @@ internal object WidgetCoverTheme {
      * directional [WidgetPalette.container] tonal scrim, giving the widget atmospheric depth while
      * preserving crisp text contrast.
      */
-    fun renderAtmosphericBackdrop(
-        artwork: Bitmap?,
-        palette: WidgetPalette,
-        widthPx: Int,
-        heightPx: Int,
-    ): Bitmap {
+    fun renderAtmosphericBackdrop(artwork: Bitmap?, palette: WidgetPalette, widthPx: Int, heightPx: Int): Bitmap {
         val safeW = widthPx.coerceIn(MIN_BACKDROP_PX, MAX_BACKDROP_W_PX)
         val safeH = heightPx.coerceIn(MIN_BACKDROP_PX, MAX_BACKDROP_H_PX)
         val output = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
@@ -165,12 +160,7 @@ internal object WidgetCoverTheme {
      * Cover Art widget. When the widget is non-square, the full album cover is kept visible
      * (fit-inside) over a softly blurred, palette-tinted backdrop so no artwork is cropped.
      */
-    fun renderFullBleedCover(
-        artwork: Bitmap?,
-        palette: WidgetPalette,
-        widthPx: Int,
-        heightPx: Int = widthPx,
-    ): Bitmap {
+    fun renderFullBleedCover(artwork: Bitmap?, palette: WidgetPalette, widthPx: Int, heightPx: Int = widthPx): Bitmap {
         val rawW = widthPx.coerceAtLeast(MIN_BACKDROP_PX)
         val rawH = heightPx.coerceAtLeast(MIN_BACKDROP_PX)
         val maxSide = maxOf(rawW, rawH)

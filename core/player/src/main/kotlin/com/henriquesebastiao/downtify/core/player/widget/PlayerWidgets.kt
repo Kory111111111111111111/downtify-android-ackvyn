@@ -173,11 +173,32 @@ class WidgetPlaybackTracker(
         val uri = metadata.artworkUri?.takeIf {
             it.scheme == "content" && it.authority == "${context.packageName}.artwork"
         }
-        // Preserve the cached art/title/artist when the same track is re-preparing and its
-        // metadata hasn't repopulated yet, avoiding a green color flash.
         val resolvedArt = cachedText(uri?.toString(), prefs, ART, sameTrack)
-        val resolvedTitle = cachedText(metadata.title, prefs, TITLE, sameTrack)
-        val resolvedArtist = cachedText(metadata.artist, prefs, ARTIST, sameTrack)
+        val remoteArtSource = resolveRemoteArtSource(player, mediaId, resolvedArt)
+        writeTrackPrefs(prefs, player, mediaId, storedMediaId, sameTrack, canLike, liked, resolvedArt, remoteArtSource)
+        WidgetRenderer.refresh(context)
+        syncRemoteArtwork(player, mediaId, resolvedArt, remoteArtSource)
+    }
+
+    private fun resolveRemoteArtSource(player: Player, mediaId: String?, resolvedArt: String?): Uri? {
+        if (resolvedArt != null || mediaId == null || artworkCache == null) return null
+        val candidate = player.currentMediaItem?.let(MediaItems::originalArtwork) ?: player.mediaMetadata.artworkUri
+        return candidate?.takeIf { it.scheme in setOf("http", "https") }
+    }
+
+    @Suppress("LongParameterList")
+    private fun writeTrackPrefs(
+        prefs: android.content.SharedPreferences,
+        player: Player,
+        mediaId: String?,
+        storedMediaId: String?,
+        sameTrack: Boolean,
+        canLike: Boolean,
+        liked: Boolean,
+        resolvedArt: String?,
+        remoteArtSource: Uri?,
+    ) {
+        val metadata = player.mediaMetadata
         val durationMs = resolveDurationMs(
             playerDurationMs = player.duration,
             metadataDurationMs = metadata.durationMs,
@@ -185,16 +206,10 @@ class WidgetPlaybackTracker(
             currentMediaId = mediaId,
             storedDurationMs = prefs.getLong(DURATION, 0L),
         )
-        val remoteArtSource = if (resolvedArt == null && mediaId != null && artworkCache != null) {
-            (player.currentMediaItem?.let(MediaItems::originalArtwork) ?: metadata.artworkUri)
-                ?.takeIf { it.scheme in setOf("http", "https") }
-        } else {
-            null
-        }
         val editor = prefs.edit()
             .putString(MEDIA_ID, mediaId)
-            .putString(TITLE, resolvedTitle)
-            .putString(ARTIST, resolvedArtist)
+            .putString(TITLE, cachedText(metadata.title, prefs, TITLE, sameTrack))
+            .putString(ARTIST, cachedText(metadata.artist, prefs, ARTIST, sameTrack))
             .putString(ART, resolvedArt)
             .putBoolean(PLAYING, player.playWhenReady && player.playbackState != Player.STATE_ENDED)
             .putBoolean(PODCAST, metadata.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
@@ -206,37 +221,39 @@ class WidgetPlaybackTracker(
             editor.remove(PALETTE_SEED)
         }
         editor.apply()
-        WidgetRenderer.refresh(context)
+    }
 
-        // While casting (where remote items carry HTTPS cover URLs) or before SessionArtworkTracker
-        // replaces a newly queued local item's URI, fetch/cache the cover into SessionArtworkCache
-        // so the widget always updates with the track's cover art and dynamic album-art colors.
-        if (remoteArtSource != null && mediaId != null && artworkCache != null) {
-            val key = mediaId to remoteArtSource.toString()
-            if (artworkJobKey != key || artworkJob?.isActive != true) {
-                artworkJob?.cancel()
-                artworkJobKey = key
-                artworkJob = scope.launch {
-                    val contentUri = artworkCache.prepare(mediaId, remoteArtSource, allowNetwork = true)
-                    if (player.currentMediaItem?.mediaId != mediaId) return@launch
-                    val artPrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    if (contentUri != null) {
-                        artPrefs.putString(ART, contentUri.toString())
-                    } else {
-                        artPrefs.remove(PALETTE_SEED)
-                    }
-                    artPrefs.apply()
-                    WidgetRenderer.refresh(context)
-                }
-            }
-        } else if (resolvedArt != null) {
+    private fun syncRemoteArtwork(player: Player, mediaId: String?, resolvedArt: String?, remoteArtSource: Uri?) {
+        if (resolvedArt != null) {
             artworkJob?.cancel()
             artworkJobKey = null
+            return
+        }
+        val cache = artworkCache ?: return
+        if (remoteArtSource == null || mediaId == null) return
+        val key = mediaId to remoteArtSource.toString()
+        if (artworkJobKey == key && artworkJob?.isActive == true) return
+        artworkJob?.cancel()
+        artworkJobKey = key
+        artworkJob = scope.launch {
+            val contentUri = cache.prepare(mediaId, remoteArtSource, allowNetwork = true)
+            if (player.currentMediaItem?.mediaId != mediaId) return@launch
+            val artPrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            if (contentUri != null) {
+                artPrefs.putString(ART, contentUri.toString())
+            } else {
+                artPrefs.remove(PALETTE_SEED)
+            }
+            artPrefs.apply()
+            WidgetRenderer.refresh(context)
         }
     }
 
     private fun cachedText(
-        value: CharSequence?, prefs: android.content.SharedPreferences, key: String, sameTrack: Boolean,
+        value: CharSequence?,
+        prefs: android.content.SharedPreferences,
+        key: String,
+        sameTrack: Boolean,
     ): String? = value?.toString() ?: if (sameTrack) prefs.getString(key, null) else null
 
     private fun updateProgressTicker(player: Player) {
@@ -335,70 +352,102 @@ private object WidgetRenderer {
             lastPalette = palette
 
             if (compactIds.isNotEmpty()) {
-                val backdrop = withContext(Dispatchers.Default) {
-                    WidgetCoverTheme.renderAtmosphericBackdrop(
-                        artwork = bitmap,
-                        palette = palette,
-                        widthPx = (COMPACT_BACKDROP_W_DP * density).toInt(),
-                        heightPx = (COMPACT_BACKDROP_H_DP * density).toInt(),
-
-                    )
-                }
-                for (id in compactIds) {
-                    val widthDp = widgetWidthDp(manager, id, DEFAULT_WIDE_DP)
-                    val views = WidgetViews.buildResponsiveCompact(
-                        app, state, artThumb, backdrop, palette, widthDp, density,
-                    )
-                    manager.updateAppWidget(id, views)
-                }
+                refreshCompact(app, manager, compactIds, state, bitmap, artThumb, palette, density)
             }
-
             if (expandedIds.isNotEmpty()) {
-                val backdrop = withContext(Dispatchers.Default) {
-                    WidgetCoverTheme.renderAtmosphericBackdrop(
-                        artwork = bitmap,
-                        palette = palette,
-                        widthPx = (EXPANDED_BACKDROP_W_DP * density).toInt(),
-                        heightPx = (EXPANDED_BACKDROP_H_DP * density).toInt(),
-
-                    )
-                }
-                for (id in expandedIds) {
-                    val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_WIDE_DP, DEFAULT_EXPANDED_H_DP)
-                    val views = WidgetViews.buildResponsiveExpanded(
-                        app,
-                        state,
-                        artThumb,
-                        backdrop,
-                        palette,
-                        widthDp,
-                        heightDp,
-                        density,
-                    )
-                    manager.updateAppWidget(id, views)
-                }
+                refreshExpanded(app, manager, expandedIds, state, bitmap, artThumb, palette, density)
             }
-
             if (coverIds.isNotEmpty()) {
-                for (id in coverIds) {
-                    val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_COVER_DP, DEFAULT_COVER_DP)
-                    val fullBleed = withContext(Dispatchers.Default) {
-                        WidgetCoverTheme.renderFullBleedCover(
-                            artwork = bitmap,
-                            palette = palette,
-                            widthPx = (widthDp * density).toInt(),
-                            heightPx = (heightDp * density).toInt(),
-
-                        )
-                    }
-                    val views = WidgetViews.buildResponsiveCover(
-                        app, state, fullBleed, palette, widthDp, heightDp, density,
-                    )
-                    manager.updateAppWidget(id, views)
-                }
+                refreshCover(app, manager, coverIds, state, bitmap, palette, density)
             }
         }
         return checkNotNull(renderJob)
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun refreshCompact(
+        app: Context,
+        manager: AppWidgetManager,
+        ids: IntArray,
+        state: WidgetState,
+        bitmap: Bitmap?,
+        artThumb: Bitmap?,
+        palette: WidgetPalette,
+        density: Float,
+    ) {
+        val backdrop = withContext(Dispatchers.Default) {
+            WidgetCoverTheme.renderAtmosphericBackdrop(
+                artwork = bitmap,
+                palette = palette,
+                widthPx = (COMPACT_BACKDROP_W_DP * density).toInt(),
+                heightPx = (COMPACT_BACKDROP_H_DP * density).toInt(),
+            )
+        }
+        for (id in ids) {
+            val widthDp = widgetWidthDp(manager, id, DEFAULT_WIDE_DP)
+            val views = WidgetViews.buildResponsiveCompact(app, state, artThumb, backdrop, palette, widthDp, density)
+            manager.updateAppWidget(id, views)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun refreshExpanded(
+        app: Context,
+        manager: AppWidgetManager,
+        ids: IntArray,
+        state: WidgetState,
+        bitmap: Bitmap?,
+        artThumb: Bitmap?,
+        palette: WidgetPalette,
+        density: Float,
+    ) {
+        val backdrop = withContext(Dispatchers.Default) {
+            WidgetCoverTheme.renderAtmosphericBackdrop(
+                artwork = bitmap,
+                palette = palette,
+                widthPx = (EXPANDED_BACKDROP_W_DP * density).toInt(),
+                heightPx = (EXPANDED_BACKDROP_H_DP * density).toInt(),
+            )
+        }
+        for (id in ids) {
+            val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_WIDE_DP, DEFAULT_EXPANDED_H_DP)
+            val views = WidgetViews.buildResponsiveExpanded(
+                app,
+                state,
+                artThumb,
+                backdrop,
+                palette,
+                widthDp,
+                heightDp,
+                density,
+            )
+            manager.updateAppWidget(id, views)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun refreshCover(
+        app: Context,
+        manager: AppWidgetManager,
+        ids: IntArray,
+        state: WidgetState,
+        bitmap: Bitmap?,
+        palette: WidgetPalette,
+        density: Float,
+    ) {
+        for (id in ids) {
+            val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_COVER_DP, DEFAULT_COVER_DP)
+            val fullBleed = withContext(Dispatchers.Default) {
+                WidgetCoverTheme.renderFullBleedCover(
+                    artwork = bitmap,
+                    palette = palette,
+                    widthPx = (widthDp * density).toInt(),
+                    heightPx = (heightDp * density).toInt(),
+                )
+            }
+            val views = WidgetViews.buildResponsiveCover(app, state, fullBleed, palette, widthDp, heightDp, density)
+            manager.updateAppWidget(id, views)
+        }
     }
 
     private suspend fun loadPresentation(app: Context, density: Float): Triple<Bitmap?, Bitmap?, WidgetPalette> {
@@ -407,24 +456,24 @@ private object WidgetRenderer {
         val uri = artKey?.let(Uri::parse)
         val isDark = isNightMode(app)
         return withContext(Dispatchers.IO) {
-                val decoded = loadArtwork(app, uri, maxDimPx = ART_COVER_MAX_PX)
-                val thumbMaxPx = (ART_THUMB_DP * density).toInt().coerceIn(96, ART_THUMB_MAX_PX)
-                val thumb = decoded?.let { downscaleBitmap(it, thumbMaxPx) }
-                val seed = WidgetCoverTheme.extractSeed(decoded, cacheKey = artKey)
-                val theme = when {
-                    seed != null -> {
-                        prefs.edit().putInt(PALETTE_SEED, seed).apply()
-                        WidgetCoverTheme.fromSeed(seed, isDark)
-                    }
-
-                    artKey != null && prefs.contains(PALETTE_SEED) -> {
-                        WidgetCoverTheme.fromSeed(prefs.getInt(PALETTE_SEED, 0), isDark)
-                    }
-
-                    else -> WidgetCoverTheme.default(isDark)
+            val decoded = loadArtwork(app, uri, maxDimPx = ART_COVER_MAX_PX)
+            val thumbMaxPx = (ART_THUMB_DP * density).toInt().coerceIn(96, ART_THUMB_MAX_PX)
+            val thumb = decoded?.let { downscaleBitmap(it, thumbMaxPx) }
+            val seed = WidgetCoverTheme.extractSeed(decoded, cacheKey = artKey)
+            val theme = when {
+                seed != null -> {
+                    prefs.edit().putInt(PALETTE_SEED, seed).apply()
+                    WidgetCoverTheme.fromSeed(seed, isDark)
                 }
-                Triple(decoded, thumb, theme)
+
+                artKey != null && prefs.contains(PALETTE_SEED) -> {
+                    WidgetCoverTheme.fromSeed(prefs.getInt(PALETTE_SEED, 0), isDark)
+                }
+
+                else -> WidgetCoverTheme.default(isDark)
             }
+            Triple(decoded, thumb, theme)
+        }
     }
 
     fun refreshProgress(context: Context) {
@@ -456,7 +505,12 @@ private object WidgetRenderer {
             for (id in expandedIds) {
                 val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_WIDE_DP, DEFAULT_EXPANDED_H_DP)
                 val partial = WidgetViews.buildResponsiveExpandedProgress(
-                    app, state, palette, widthDp, heightDp, density,
+                    app,
+                    state,
+                    palette,
+                    widthDp,
+                    heightDp,
+                    density,
                 )
                 manager.partiallyUpdateAppWidget(id, partial)
             }
@@ -546,7 +600,6 @@ private data class WidgetState(
     val progress: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 }
-
 
 private object WidgetViews {
     private enum class Style { COMPACT, EXPANDED, COVER }
@@ -1043,6 +1096,7 @@ private object WidgetViews {
         return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
     }
 
+    @androidx.annotation.OptIn(UnstableApi::class)
     private fun command(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
         context,
         action.hashCode(),
@@ -1141,6 +1195,7 @@ internal fun cleanWidgetTitle(title: String, artist: String): String {
  * before `prepare()`). Falls back to `MediaMetadata.durationMs`, and only keeps the stored
  * duration when it belongs to the same `mediaId`.
  */
+@UnstableApi
 internal fun resolveDurationMs(
     playerDurationMs: Long,
     metadataDurationMs: Long?,

@@ -383,19 +383,20 @@ class PlayerController @Inject constructor(
         old.episode?.episodeId != content.episode?.episodeId ||
         old.stream?.videoId != content.stream?.videoId
 
+    private fun isCastHandoff(player: Player, item: MediaItem?): Boolean = item == null &&
+        player.playbackState != Player.STATE_ENDED &&
+        (
+            player.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE ||
+                nativeCastStateHolder.state.value.connecting
+            )
+
     private fun refresh(queueChanged: Boolean = false) {
         val player = controller ?: return
         val item = player.currentMediaItem
         // During Cast handoff (GMS CastPlayer switching to an empty RemoteCastPlayer or Native
         // CastV2 connecting before signed URLs finish loading), keep the last known track visible
         // in a buffering state so the mini-player and controls never vanish and pop back in.
-        val castHandoff = item == null &&
-            player.playbackState != Player.STATE_ENDED &&
-            (
-                player.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE ||
-                    nativeCastStateHolder.state.value.connecting
-                )
-        if (castHandoff && mutableState.value.hasMedia) {
+        if (isCastHandoff(player, item) && mutableState.value.hasMedia) {
             mutableState.update { old -> old.copy(isPlaying = false, isBuffering = true) }
             ticker?.cancel()
             return

@@ -265,7 +265,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun createSessionPlayer(
-        player: ExoPlayer, castPlayer: Player?, proxyPlayer: NativeCastProxyPlayer,
+        player: ExoPlayer,
+        castPlayer: Player?,
+        proxyPlayer: NativeCastProxyPlayer,
     ): CastSessionPlayer {
         val wrapped = CastSessionPlayer(
             player = proxyPlayer,
@@ -287,14 +289,7 @@ class PlaybackService : MediaLibraryService() {
                     false
                 }
             },
-            onLocalReshuffle = {
-                val count = player.mediaItemCount
-                if (count > 1) {
-                    val currentIdx = player.currentMediaItemIndex.coerceIn(0, count - 1)
-                    val order = listOf(currentIdx) + ((0 until count) - currentIdx).shuffled()
-                    player.setShuffleOrder(DefaultShuffleOrder(order.toIntArray(), Random.nextLong()))
-                }
-            },
+            onLocalReshuffle = { reshuffleLocalPlayer(player) },
             onPendingQueue = { onPendingCastQueue(it, proxyPlayer, castPlayer, player) },
         )
         castSessionPlayer = wrapped
@@ -302,7 +297,10 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun onPendingCastQueue(
-        pending: CastPlaybackState, proxyPlayer: NativeCastProxyPlayer, castPlayer: Player?, player: ExoPlayer,
+        pending: CastPlaybackState,
+        proxyPlayer: NativeCastProxyPlayer,
+        castPlayer: Player?,
+        player: ExoPlayer,
     ) {
         castLoader?.cancelRefill()
         if (pending.snapshot.items.isEmpty()) {
@@ -336,7 +334,10 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun startCastTransfer(
-        wrapped: CastSessionPlayer, proxyPlayer: NativeCastProxyPlayer, castPlayer: Player?, player: ExoPlayer,
+        wrapped: CastSessionPlayer,
+        proxyPlayer: NativeCastProxyPlayer,
+        castPlayer: Player?,
+        player: ExoPlayer,
     ) {
         val preparation = CastPreparation(
             sign = { items ->
@@ -349,9 +350,14 @@ class PlaybackService : MediaLibraryService() {
         )
         castPreparation = preparation
         val loader = CastQueueLoader(
-            this, sessions, castWindow, scope,
+            this,
+            sessions,
+            castWindow,
+            scope,
             CastReceivers({ castRemote }, { nativeProxyPlayer }, { nativeCastClient }),
-            { castPreparation }, wrapped::clearPendingStateIfMatching, { castLoading = it },
+            { castPreparation },
+            wrapped::clearPendingStateIfMatching,
+            { castLoading = it },
         )
         castLoader = loader
         castTransfer = CastTransferCoordinator(
@@ -391,17 +397,33 @@ class PlaybackService : MediaLibraryService() {
 
     private fun createMediaSession(wrapped: CastSessionPlayer) {
         val commands = PlaybackSessionCommands(
-            library, sessions, scope, ::addToQueue, ::moveInQueue, ::connectNativeCast, ::disconnectNativeCast,
+            library,
+            sessions,
+            scope,
+            ::addToQueue,
+            ::moveInQueue,
+            ::connectNativeCast,
+            ::disconnectNativeCast,
         ) { volume ->
             scope.launch { nativeCastClient?.setVolume(volume) }
         }
         val callback = PlaybackSessionCallback(
-            this, library, offline, sessions, artwork, scope, { persistence?.awaitReady() }, commands,
+            this,
+            library,
+            offline,
+            sessions,
+            artwork,
+            scope,
+            { persistence?.awaitReady() },
+            commands,
         )
         session = MediaLibrarySession.Builder(this, wrapped, callback)
             .setBitmapLoader(
                 CacheBitmapLoader(
-                    DataSourceBitmapLoader(DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get(), artworkDataSource),
+                    DataSourceBitmapLoader.Builder(this)
+                        .setExecutorService(DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get())
+                        .setDataSourceFactory(artworkDataSource)
+                        .build(),
                 ),
             )
             .apply { launchIntent()?.let(::setSessionActivity) }
@@ -539,7 +561,10 @@ class PlaybackService : MediaLibraryService() {
         ?: castSource?.let(::castState)
 
     private fun remoteStateForLocal(remote: Player): CastPlaybackState? = castWindow.localSnapshotAt(
-        remote.currentMediaItemIndex, remote.currentPosition, remote.repeatMode, remote.playbackParameters.speed,
+        remote.currentMediaItemIndex,
+        remote.currentPosition,
+        remote.repeatMode,
+        remote.playbackParameters.speed,
     )?.let { CastPlaybackState(it, remote.playWhenReady) } ?: remoteLogicalState(remote)
 
     private fun remoteLogicalState(remote: Player): CastPlaybackState? {
@@ -754,5 +779,15 @@ class PlaybackService : MediaLibraryService() {
         const val EXTRA_QUEUED = "queued"
         const val SKIP_BACK_MS = 10_000L
         const val SKIP_FORWARD_MS = 30_000L
+    }
+}
+
+@UnstableApi
+private fun reshuffleLocalPlayer(player: ExoPlayer) {
+    val count = player.mediaItemCount
+    if (count > 1) {
+        val currentIdx = player.currentMediaItemIndex.coerceIn(0, count - 1)
+        val order = listOf(currentIdx) + ((0 until count) - currentIdx).shuffled()
+        player.setShuffleOrder(DefaultShuffleOrder(order.toIntArray(), Random.nextLong()))
     }
 }

@@ -5,8 +5,8 @@ import android.util.Log
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.security.SecureRandom
 import java.security.GeneralSecurityException
+import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -306,7 +306,9 @@ internal class CastV2Client(private val scope: CoroutineScope, private val onDis
             }
 
             CastV2Protocol.NS_RECEIVER -> handleReceiverStatus(payload)
+
             CastV2Protocol.NS_MEDIA -> handleMediaStatus(payload)
+
             CastV2Protocol.NS_CONNECTION -> {
                 if (CastV2Protocol.parseMessageType(payload) == "CLOSE" &&
                     message.sourceId == mutableState.value.transportId
@@ -318,36 +320,36 @@ internal class CastV2Client(private val scope: CoroutineScope, private val onDis
     }
 
     private fun handleReceiverStatus(payload: String) {
-    CastV2Protocol.parseReceiverStatus(payload)?.let { status ->
-        mutableState.update {
-            it.copy(
-                transportId = status.transportId ?: it.transportId,
-                appSessionId = status.sessionId ?: it.appSessionId,
-                volume = status.volumeLevel,
-                muted = status.muted,
-            )
+        CastV2Protocol.parseReceiverStatus(payload)?.let { status ->
+            mutableState.update {
+                it.copy(
+                    transportId = status.transportId ?: it.transportId,
+                    appSessionId = status.sessionId ?: it.appSessionId,
+                    volume = status.volumeLevel,
+                    muted = status.muted,
+                )
+            }
+            if (status.appId == CastV2Protocol.DEFAULT_MEDIA_RECEIVER_APP_ID && status.transportId != null) {
+                launchDeferred?.complete(status.transportId)
+            }
         }
-        if (status.appId == CastV2Protocol.DEFAULT_MEDIA_RECEIVER_APP_ID && status.transportId != null) {
-            launchDeferred?.complete(status.transportId)
-        }
-    }
     }
 
     private fun handleMediaStatus(payload: String) {
-    CastV2Protocol.parseMediaStatus(payload)?.let { media ->
-        mutableState.update { current ->
-            current.copy(
-                mediaSessionId = media.mediaSessionId,
-                playerState = media.playerState,
-                idleReason = media.idleReason,
-                currentTimeSec = media.currentTimeSec,
-                durationSec = media.durationSec ?: current.durationSec,
-                currentItemId = media.currentItemId ?: current.currentItemId,
-                itemIds = if (media.itemIds.isNotEmpty()) media.itemIds else current.itemIds,
-                statusTimestampMs = System.currentTimeMillis(),
-            )
+        CastV2Protocol.parseMediaStatus(payload)?.let { media ->
+            mutableState.update { current ->
+                current.copy(
+                    mediaSessionId = media.mediaSessionId,
+                    playerState = media.playerState,
+                    idleReason = media.idleReason,
+                    currentTimeSec = media.currentTimeSec,
+                    durationSec = media.durationSec ?: current.durationSec,
+                    currentItemId = media.currentItemId ?: current.currentItemId,
+                    itemIds = if (media.itemIds.isNotEmpty()) media.itemIds else current.itemIds,
+                    statusTimestampMs = System.currentTimeMillis(),
+                )
+            }
         }
-    }
     }
 
     private fun openTlsSocket(host: String, port: Int): SSLSocket {

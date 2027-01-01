@@ -8,10 +8,8 @@ import com.henriquesebastiao.downtify.core.model.PlaybackSnapshot
 
 /** Keeps transport/settings edits attached to a logical queue while its signed receiver load is pending. */
 @UnstableApi
-internal abstract class CastPendingPlayer(
-    player: Player,
-    protected val isRemoteActive: () -> Boolean,
-) : ForwardingPlayer(player) {
+internal abstract class CastPendingPlayer(player: Player, protected val isRemoteActive: () -> Boolean) :
+    ForwardingPlayer(player) {
     var pendingState: CastPlaybackState? = null
         protected set
 
@@ -83,5 +81,4 @@ internal abstract class CastPendingPlayer(
         }
         super.setRepeatMode(repeatMode)
     }
-
 }

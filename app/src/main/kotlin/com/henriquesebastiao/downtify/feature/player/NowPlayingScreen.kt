@@ -252,6 +252,7 @@ fun NowPlayingScreen(
  * round outside, at the end. A stream with no library copy has no lyrics: the queue stands alone.
  * An episode has neither.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun Header(
     actions: NowPlayingActions,

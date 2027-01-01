@@ -77,18 +77,23 @@ class TrackDownloader(private val client: OkHttpClient) {
         if (response.code == HTTP_OK) rememberValidator(response, resume.key)
         return when {
             response.code == HTTP_NOT_FOUND || response.code == HTTP_GONE -> Result.Gone
+
             response.code == HTTP_RANGE_NOT_SATISFIABLE && !restarted -> {
                 part.delete()
                 null
             }
+
             response.code == HTTP_PARTIAL && canResume(response, resume) ->
                 write(response, part, resume.from, onProgress)
+
             response.code == HTTP_PARTIAL && resume.from > 0 && !restarted -> {
                 part.delete()
                 validators.remove(resume.key)
                 null
             }
+
             response.code == HTTP_OK -> write(response, part, 0, onProgress)
+
             else -> Result.Failed(response.code)
         }
     }

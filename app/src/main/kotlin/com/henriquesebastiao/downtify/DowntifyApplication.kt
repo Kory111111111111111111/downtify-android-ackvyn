@@ -61,6 +61,7 @@ class DowntifyApplication :
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         runCatching { Cast.getSingletonInstance(this).initialize() }

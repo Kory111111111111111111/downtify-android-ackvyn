@@ -12,24 +12,24 @@ import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.model.EpisodeIds
 import com.henriquesebastiao.downtify.core.model.StreamIds
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
-import com.henriquesebastiao.downtify.core.player.castv2.CastV2Device
-import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.ACTION_TOGGLE_LIKE
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.ACTION_ADD_TO_QUEUE
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.ACTION_MOVE_IN_QUEUE
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.ACTION_NATIVE_CAST_CONNECT
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.ACTION_NATIVE_CAST_DISCONNECT
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.ACTION_NATIVE_CAST_VOLUME
+import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.ACTION_TOGGLE_LIKE
+import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_AFTER
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_HOST
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_ID
-import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_NAME
-import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_MODEL
-import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_PORT
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_IS_DISPLAY
+import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_MODEL
+import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_NAME
+import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_PORT
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_CAST_VOLUME
-import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_TRACK_ID
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_FROM
-import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_AFTER
 import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_QUEUED
+import com.henriquesebastiao.downtify.core.player.PlaybackService.Companion.EXTRA_TRACK_ID
+import com.henriquesebastiao.downtify.core.player.castv2.CastV2Device
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -46,27 +46,41 @@ internal class PlaybackSessionCommands(
     private val castVolume: (Float) -> Unit,
 ) {
     val available = listOf(
-        ACTION_TOGGLE_LIKE, ACTION_ADD_TO_QUEUE, ACTION_MOVE_IN_QUEUE,
-        ACTION_NATIVE_CAST_CONNECT, ACTION_NATIVE_CAST_DISCONNECT, ACTION_NATIVE_CAST_VOLUME,
+        ACTION_TOGGLE_LIKE,
+        ACTION_ADD_TO_QUEUE,
+        ACTION_MOVE_IN_QUEUE,
+        ACTION_NATIVE_CAST_CONNECT,
+        ACTION_NATIVE_CAST_DISCONNECT,
+        ACTION_NATIVE_CAST_VOLUME,
     ).map { SessionCommand(it, Bundle.EMPTY) }
 
     fun execute(player: Player, action: String, args: Bundle): SessionResult? = when (action) {
         ACTION_TOGGLE_LIKE -> toggleLike(player)
+
         ACTION_ADD_TO_QUEUE -> addTrack(player, args)
+
         ACTION_MOVE_IN_QUEUE -> {
-            moveInQueue(player, args.getInt(EXTRA_FROM, C.INDEX_UNSET), args.getInt(EXTRA_AFTER, C.INDEX_UNSET),
-                args.getBoolean(EXTRA_QUEUED))
+            moveInQueue(
+                player,
+                args.getInt(EXTRA_FROM, C.INDEX_UNSET),
+                args.getInt(EXTRA_AFTER, C.INDEX_UNSET),
+                args.getBoolean(EXTRA_QUEUED),
+            )
             SessionResult(SessionResult.RESULT_SUCCESS)
         }
+
         ACTION_NATIVE_CAST_CONNECT -> connect(args)
+
         ACTION_NATIVE_CAST_DISCONNECT -> {
             disconnectCast()
             SessionResult(SessionResult.RESULT_SUCCESS)
         }
+
         ACTION_NATIVE_CAST_VOLUME -> {
             castVolume(args.getFloat(EXTRA_CAST_VOLUME, 0.5f))
             SessionResult(SessionResult.RESULT_SUCCESS)
         }
+
         else -> null
     }
 
@@ -88,11 +102,16 @@ internal class PlaybackSessionCommands(
 
     private fun connect(args: Bundle): SessionResult {
         val host = args.getString(EXTRA_CAST_HOST) ?: return SessionResult(SessionError.ERROR_BAD_VALUE)
-        connectCast(CastV2Device(
-            id = args.getString(EXTRA_CAST_ID).orEmpty(), name = args.getString(EXTRA_CAST_NAME).orEmpty(),
-            model = args.getString(EXTRA_CAST_MODEL).orEmpty(), host = host,
-            port = args.getInt(EXTRA_CAST_PORT, 8009), isDisplay = args.getBoolean(EXTRA_CAST_IS_DISPLAY, false),
-        ))
+        connectCast(
+            CastV2Device(
+                id = args.getString(EXTRA_CAST_ID).orEmpty(),
+                name = args.getString(EXTRA_CAST_NAME).orEmpty(),
+                model = args.getString(EXTRA_CAST_MODEL).orEmpty(),
+                host = host,
+                port = args.getInt(EXTRA_CAST_PORT, 8009),
+                isDisplay = args.getBoolean(EXTRA_CAST_IS_DISPLAY, false),
+            ),
+        )
         return SessionResult(SessionResult.RESULT_SUCCESS)
     }
 }

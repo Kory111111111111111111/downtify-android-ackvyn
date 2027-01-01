@@ -14,6 +14,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * casting never hand unsigned app-internal URIs (`downtify://`) or unbatched large queues
  * directly to `RemoteCastPlayer`.
  */
+// ForwardingPlayer overrides track Media3's Player mutation surface directly.
+@Suppress("TooManyFunctions")
 @UnstableApi
 internal class CastSessionPlayer(
     player: Player,

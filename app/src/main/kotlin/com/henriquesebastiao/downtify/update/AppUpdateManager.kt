@@ -26,9 +26,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import okhttp3.OkHttpClient
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import okhttp3.Request
 
 data class ReleaseInfo(
@@ -294,11 +294,15 @@ class AppUpdateManager @Inject constructor(@ApplicationContext private val conte
             if (!isSafeHttps(url)) return false
             return when (url.host) {
                 "github.com" -> isReleaseAssetUrl(url)
+
                 "api.github.com" -> url.encodedPath in setOf(
-                    "/repos/$RELEASE_REPO/releases", "/repos/$RELEASE_REPO/releases/latest",
+                    "/repos/$RELEASE_REPO/releases",
+                    "/repos/$RELEASE_REPO/releases/latest",
                 )
+
                 "release-assets.githubusercontent.com", "objects.githubusercontent.com" ->
                     url.encodedPath.startsWith("/github-production-release-asset/")
+
                 else -> false
             }
         }

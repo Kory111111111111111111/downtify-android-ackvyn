@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -57,49 +58,54 @@ class MainActivity : ComponentActivity() {
         connectPlayerWhileVisible()
 
         setContent {
-            val settings by viewModel.settings.collectAsStateWithLifecycle()
-            val darkTheme = when (settings?.theme) {
-                ThemeMode.Dark -> true
-                ThemeMode.Light -> false
-                else -> isSystemInDarkTheme()
+            DowntifyRootContent()
+        }
+    }
+
+    @Composable
+    private fun DowntifyRootContent() {
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val darkTheme = when (settings?.theme) {
+            ThemeMode.Dark -> true
+            ThemeMode.Light -> false
+            else -> isSystemInDarkTheme()
+        }
+        DisposableEffect(darkTheme) {
+            val bars = if (darkTheme) {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
             }
-            DisposableEffect(darkTheme) {
-                val bars = if (darkTheme) {
-                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                } else {
-                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                }
-                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-                onDispose {}
-            }
-            val amoled = darkTheme && settings?.amoled == true
-            // The window shows through during transitions and when the keyboard resizes the screen.
-            DisposableEffect(amoled) {
-                val original = window.decorView.background
-                if (amoled) window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
-                onDispose { if (amoled) window.setBackgroundDrawable(original) }
-            }
-            DowntifyTheme(
-                darkTheme = darkTheme,
-                dynamicColor = settings?.dynamicColor == true,
-                amoled = settings?.amoled == true,
-                font = settings?.font ?: AppFont.Default,
-                floatingNavBar = settings?.floatingNavBar ?: false,
+            enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            onDispose {}
+        }
+        val amoled = darkTheme && settings?.amoled == true
+        // The window shows through during transitions and when the keyboard resizes the screen.
+        DisposableEffect(amoled) {
+            val original = window.decorView.background
+            if (amoled) window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+            onDispose { if (amoled) window.setBackgroundDrawable(original) }
+        }
+        DowntifyTheme(
+            darkTheme = darkTheme,
+            dynamicColor = settings?.dynamicColor == true,
+            amoled = amoled,
+            font = settings?.font ?: AppFont.Default,
+            floatingNavBar = settings?.floatingNavBar ?: false,
+        ) {
+            val swipePrefs = TrackSwipePrefs(
+                enabled = settings?.swipeGesturesEnabled ?: true,
+                right = settings?.swipeRightAction ?: TrackSwipeAction.AddToQueue,
+                left = settings?.swipeLeftAction ?: TrackSwipeAction.ToggleLike,
+            )
+            CompositionLocalProvider(
+                LocalTrackSwipeActions provides swipePrefs,
+                LocalPlayerArtworkStyle provides (settings?.playerArtworkStyle ?: PlayerArtworkStyle.Cover),
+                LocalVinylWearEnabled provides (settings?.vinylWearEnabled ?: true),
+                LocalShowPlaybackDetails provides (settings?.showPlaybackDetails ?: false),
+                LocalShowLyricsControls provides (settings?.showLyricsControls ?: false),
             ) {
-                val swipePrefs = TrackSwipePrefs(
-                    enabled = settings?.swipeGesturesEnabled ?: true,
-                    right = settings?.swipeRightAction ?: TrackSwipeAction.AddToQueue,
-                    left = settings?.swipeLeftAction ?: TrackSwipeAction.ToggleLike,
-                )
-                CompositionLocalProvider(
-                    LocalTrackSwipeActions provides swipePrefs,
-                    LocalPlayerArtworkStyle provides (settings?.playerArtworkStyle ?: PlayerArtworkStyle.Cover),
-                    LocalVinylWearEnabled provides (settings?.vinylWearEnabled ?: true),
-                    LocalShowPlaybackDetails provides (settings?.showPlaybackDetails ?: false),
-                    LocalShowLyricsControls provides (settings?.showLyricsControls ?: false),
-                ) {
-                    DowntifyApp(viewModel = viewModel)
-                }
+                DowntifyApp(viewModel = viewModel)
             }
         }
     }

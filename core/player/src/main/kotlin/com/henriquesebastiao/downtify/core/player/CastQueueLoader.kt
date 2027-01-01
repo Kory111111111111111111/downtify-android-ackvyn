@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 
+@UnstableApi
 internal data class CastReceivers(
     val remote: () -> Player?,
     val nativeProxy: () -> NativeCastProxyPlayer?,
@@ -47,7 +48,9 @@ internal class CastQueueLoader(
 ) {
     private var castRefillJob: Job? = null
 
-    fun cancelRefill() { castRefillJob?.cancel() }
+    fun cancelRefill() {
+        castRefillJob?.cancel()
+    }
 
     private fun buildCastReceiverItem(
         saved: com.henriquesebastiao.downtify.core.model.SavedPlaybackItem,
@@ -215,42 +218,46 @@ internal class CastQueueLoader(
     }
 
     private suspend fun refillNative(
-        batch: CastQueueWindow.RefillBatch, signed: CastPreparation.Result.Ready, baseUrl: String,
+        batch: CastQueueWindow.RefillBatch,
+        signed: CastPreparation.Result.Ready,
+        baseUrl: String,
     ): Boolean {
-                    val client = receivers.nativeClient() ?: return false
-                    val state = client.state.value
-                    if (state.mediaSessionId == null || state.itemIds.isEmpty()) return false
-                    val castV2Items = batch.items.mapIndexed { index, saved ->
-                        toCastV2Item(saved, signed.urls[index], signed.coverUrls.getOrNull(index))
-                    }
-                    val mediaItems = batch.items.mapIndexed { index, saved ->
-                        buildCastReceiverItem(saved, baseUrl, signed.urls[index], signed.coverUrls.getOrNull(index))
-                    }
-                    val insertBefore = if (batch.prepend) state.itemIds.firstOrNull() else null
-                    client.queueInsert(castV2Items, insertBefore)
-                    receivers.nativeProxy()?.insertRemoteItems(mediaItems, batch.prepend)
+        val client = receivers.nativeClient() ?: return false
+        val state = client.state.value
+        if (state.mediaSessionId == null || state.itemIds.isEmpty()) return false
+        val castV2Items = batch.items.mapIndexed { index, saved ->
+            toCastV2Item(saved, signed.urls[index], signed.coverUrls.getOrNull(index))
+        }
+        val mediaItems = batch.items.mapIndexed { index, saved ->
+            buildCastReceiverItem(saved, baseUrl, signed.urls[index], signed.coverUrls.getOrNull(index))
+        }
+        val insertBefore = if (batch.prepend) state.itemIds.firstOrNull() else null
+        client.queueInsert(castV2Items, insertBefore)
+        receivers.nativeProxy()?.insertRemoteItems(mediaItems, batch.prepend)
         return true
     }
 
     private suspend fun refillGms(
-        batch: CastQueueWindow.RefillBatch, signed: CastPreparation.Result.Ready, baseUrl: String,
+        batch: CastQueueWindow.RefillBatch,
+        signed: CastPreparation.Result.Ready,
+        baseUrl: String,
     ): Boolean {
-                val client = Cast.getSingletonInstance(context).currentCastSession?.remoteMediaClient
-                    ?: return false
-                val converter = DefaultMediaItemConverter()
-                val receiverItems = batch.items.mapIndexed { index, saved ->
-                    converter.toMediaQueueItem(
-                        buildCastReceiverItem(saved, baseUrl, signed.urls[index], signed.coverUrls.getOrNull(index)),
-                    )
-                }
-                val expected = client.mediaQueue.itemCount + receiverItems.size
-                val insertBefore = if (batch.prepend) {
-                    client.mediaQueue.itemIdAtIndex(0).takeIf { it != MediaQueueItem.INVALID_ITEM_ID } ?: return false
-                } else {
-                    MediaQueueItem.INVALID_ITEM_ID
-                }
-                client.queueInsertItems(receiverItems.toTypedArray(), insertBefore, null).awaitCastResult()
-                waitForCastItems(client, expected)
+        val client = Cast.getSingletonInstance(context).currentCastSession?.remoteMediaClient
+            ?: return false
+        val converter = DefaultMediaItemConverter()
+        val receiverItems = batch.items.mapIndexed { index, saved ->
+            converter.toMediaQueueItem(
+                buildCastReceiverItem(saved, baseUrl, signed.urls[index], signed.coverUrls.getOrNull(index)),
+            )
+        }
+        val expected = client.mediaQueue.itemCount + receiverItems.size
+        val insertBefore = if (batch.prepend) {
+            client.mediaQueue.itemIdAtIndex(0).takeIf { it != MediaQueueItem.INVALID_ITEM_ID } ?: return false
+        } else {
+            MediaQueueItem.INVALID_ITEM_ID
+        }
+        client.queueInsertItems(receiverItems.toTypedArray(), insertBefore, null).awaitCastResult()
+        waitForCastItems(client, expected)
         return true
     }
 
@@ -270,12 +277,13 @@ internal class CastQueueLoader(
         Log.w("CastTransfer", "Cast window refill skipped: ${error.javaClass.simpleName}")
     }
 
-    private companion object { const val CAST_BATCH_SIZE = 10 }
+    private companion object {
+        const val CAST_BATCH_SIZE = 10
+    }
 }
 
 internal fun castV2RepeatMode(repeatMode: Int): String = when (repeatMode) {
-        Player.REPEAT_MODE_ONE -> "REPEAT_SINGLE"
-        Player.REPEAT_MODE_ALL -> "REPEAT_ALL"
-        else -> "REPEAT_OFF"
-    }
-
+    Player.REPEAT_MODE_ONE -> "REPEAT_SINGLE"
+    Player.REPEAT_MODE_ALL -> "REPEAT_ALL"
+    else -> "REPEAT_OFF"
+}

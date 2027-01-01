@@ -89,20 +89,25 @@ internal object WavyProgressRenderer {
     }
 
     private fun wavePath(
-        startX: Float, activeEnd: Float, centerY: Float, amplitudePx: Float,
-        wavelengthPx: Float, scale: Float, phaseRad: Float,
+        startX: Float,
+        activeEnd: Float,
+        centerY: Float,
+        amplitudePx: Float,
+        wavelengthPx: Float,
+        scale: Float,
+        phaseRad: Float,
     ): Path {
         val path = Path()
-                val twoPiOverLambda = (2.0 * PI / wavelengthPx).toFloat()
-                val step = 2f.coerceAtLeast(scale * 0.75f)
-                var x = startX
-                val firstY = centerY + amplitudePx * sin((x - startX) * twoPiOverLambda + phaseRad)
-                path.moveTo(x, firstY)
-                while (x < activeEnd) {
-                    x = (x + step).coerceAtMost(activeEnd)
-                    val y = centerY + amplitudePx * sin((x - startX) * twoPiOverLambda + phaseRad)
-                    path.lineTo(x, y)
-                }
+        val twoPiOverLambda = (2.0 * PI / wavelengthPx).toFloat()
+        val step = 2f.coerceAtLeast(scale * 0.75f)
+        var x = startX
+        val firstY = centerY + amplitudePx * sin((x - startX) * twoPiOverLambda + phaseRad)
+        path.moveTo(x, firstY)
+        while (x < activeEnd) {
+            x = (x + step).coerceAtMost(activeEnd)
+            val y = centerY + amplitudePx * sin((x - startX) * twoPiOverLambda + phaseRad)
+            path.lineTo(x, y)
+        }
         return path
     }
 

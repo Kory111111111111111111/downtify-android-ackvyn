@@ -23,6 +23,7 @@ internal interface OfflineBackend {
     fun delete(path: String)
     fun list(folder: String = ""): List<OfflineAudio>
     fun sweep(keepPaths: Set<String>)
+
     /** Available bytes on this backend's volume, or -1 when the provider cannot report capacity. */
     fun freeBytes(): Long
 

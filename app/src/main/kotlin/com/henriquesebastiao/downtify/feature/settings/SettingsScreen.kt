@@ -49,6 +49,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -783,9 +784,14 @@ private fun bufferRows(
 )
 
 /** The cache size on a stepped slider (10 to 200 MB), the value over it; nothing is saved until Apply. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CacheLimitDialog(current: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
-    var value by rememberSaveable(current) { mutableStateOf(current.toFloat()) }
+    val sliderState = rememberSliderState(
+        value = ((current - 10f) / 190f).coerceIn(0f, 1f),
+        steps = 18,
+    )
+    val selectedMb = (10f + sliderState.value * 190f).roundToInt()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_stream_cache)) },
@@ -793,15 +799,15 @@ private fun CacheLimitDialog(current: Int, onSelect: (Int) -> Unit, onDismiss: (
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                 Text(stringResource(R.string.settings_stream_cache_body))
                 Tag(
-                    stringResource(R.string.settings_stream_cache_size, value.roundToInt()),
+                    stringResource(R.string.settings_stream_cache_size, selectedMb),
                     tone = TagTone.Secondary,
                 )
-                Slider(value = value, onValueChange = { value = it }, valueRange = 10f..200f, steps = 18)
+                Slider(state = sliderState, onValueChange = { sliderState.value = it })
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                onSelect(value.roundToInt())
+                onSelect(selectedMb)
                 onDismiss()
             }) {
                 Text(stringResource(R.string.settings_cache_apply))
