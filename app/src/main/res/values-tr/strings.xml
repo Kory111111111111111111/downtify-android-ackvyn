@@ -725,4 +725,50 @@
     <string name="settings_customize_typography_group">Typography &amp; icon</string>
     <string name="settings_customize_player_group">Now Playing &amp; navigation</string>
     <string name="about_upstream_section">Upstream project</string>
+    <string name="settings_updates_and_about">Updates &amp; about</string>
+
+    <!-- Generated mixes -->
+    <string name="nav_mixes">Miksler</string>
+    <string name="mixes_intro">Sevdiğiniz şarkılardan bir miks oluşturun. Önerileri inceleyip Downtify sunucunuza çalma listesi olarak kaydedin.</string>
+    <string name="mixes_unsupported">Sunucunun mobil liste düzenlemeyi ve ayrıntılı kitaplık aramasını desteklemesi gerekir. Downtify sunucunuzu güncelleyin.</string>
+    <string name="mixes_library_only">Sunucu yalnızca kitaplık modunda. Harici öneriler kullanılamıyor.</string>
+    <string name="mixes_empty_seeds">Şarkıları beğenin, kitaplığınızı seçin veya sanatçı ve şarkı girin.</string>
+    <string name="mixes_empty_results">Öneri bulunamadı. Başka bir şarkı deneyin.</string>
+    <string name="mixes_partial">Bazı aramalar başarısız oldu. Mevcut önerileri kaydedebilir veya yeniden oluşturabilirsiniz.</string>
+    <plurals name="mixes_review">
+        <item quantity="one">İncele · %1$d seçili</item>
+        <item quantity="other">İncele · %1$d seçili</item>
+    </plurals>
+    <string name="mixes_name">Çalma listesi adı</string>
+    <string name="mixes_fetch_explanation">Eksik şarkılar sunucuya indirilip yeni bir elle düzenlenen listeye eklenir. Mevcut listeler değişmez.</string>
+    <string name="mixes_save_fetch">Kaydet ve indir</string>
+    <string name="mixes_saved">Kaydedilen miksler</string>
+    <string name="mixes_seed_liked">Beğenilen şarkılar</string>
+    <string name="mixes_seed_library">Kitaplığım</string>
+    <string name="mixes_seed_song">Bir şarkı</string>
+    <string name="mixes_artist">Sanatçı</string>
+    <string name="mixes_song">Şarkı</string>
+    <plurals name="mixes_size">
+        <item quantity="one">En fazla %1$d şarkı</item>
+        <item quantity="other">En fazla %1$d şarkı</item>
+    </plurals>
+    <string name="mixes_generate">Miks oluştur</string>
+    <plurals name="mixes_progress">
+        <item quantity="one">%2$d şarkıdan %1$d eklendi</item>
+        <item quantity="other">%2$d şarkıdan %1$d eklendi</item>
+    </plurals>
+    <string name="mixes_waiting">Sunucu bekleniyor. Android arka plan güncellemelerini geciktirebilir; izlemeye devam etmek için uygulamayı yeniden açın.</string>
+    <string name="mixes_ready">Web uygulaması dahil sunucuda dinlemeye hazır.</string>
+    <string name="mixes_name_taken">Bu ad kullanımda. Önceki yanıt kaybolduysa kitaplığınızı kontrol edin. Farklı bir adla kaydedin.</string>
+    <string name="mixes_permission">Sunucu bu işlemi reddetti. Yeniden denemeden önce hesap izinlerini kontrol edin.</string>
+    <string name="mixes_missing_playlist">Liste veya gerekli bir şarkı kullanılamıyor. Web kitaplığını kontrol edin; liste yeniden oluşturulmaz veya değiştirilmez.</string>
+    <string name="mixes_download_failed">Bazı şarkılar hâlâ kullanılamıyor. Kalanları yeniden deneyin; tamamlananlar korunur.</string>
+    <string name="mixes_unavailable">Sunucuya ulaşılamadı veya istek reddedildi. Bağlantıyı kontrol edip yeniden deneyin.</string>
+    <string name="mixes_open">Listeyi aç</string>
+    <string name="mixes_forget">Bu listeden kaldır</string>
+    <string name="mixes_forget_hint">İzlemeyi durdurmak sunucu indirmelerini iptal etmez veya listeyi silmez.</string>
+    <string name="mixes_seed_label">Start from</string>
+    <string name="mixes_size_label">Mix length</string>
+    <string name="mixes_empty_title">Ready to build a mix</string>
+    <string name="mixes_empty_body">Pick a starting point and length above, then tap Generate mix.</string>
 </resources>

@@ -24,8 +24,10 @@ data class ServerInfoDto(
     @SerialName("api_version") val apiVersion: Int = 0,
     @SerialName("require_sign_in") val requireSignIn: Boolean = false,
     val capabilities: CapabilitiesDto = CapabilitiesDto(),
+    @SerialName("library_only") val libraryOnly: Boolean = false,
 ) {
-    fun toModel() = ServerInfo(serverId, name, product, version, apiVersion, requireSignIn, capabilities.toModel())
+    fun toModel() =
+        ServerInfo(serverId, name, product, version, apiVersion, requireSignIn, capabilities.toModel(), libraryOnly)
 
     companion object {
         fun from(info: ServerInfo) = ServerInfoDto(
@@ -52,8 +54,10 @@ data class ServerInfoDto(
                     charts = c.charts,
                     stats = c.stats,
                     monitor = c.monitor,
+                    playlistEditing = c.playlistEditing,
                 )
             },
+            libraryOnly = info.libraryOnly,
         )
     }
 }
@@ -72,6 +76,7 @@ data class CapabilitiesDto(
     val charts: Boolean = false,
     val stats: Boolean = false,
     val monitor: Boolean = false,
+    @SerialName("playlist_editing") val playlistEditing: Boolean = false,
 ) {
     fun toModel() = Capabilities(
         transcoding.toModel(),
@@ -85,6 +90,7 @@ data class CapabilitiesDto(
         charts,
         stats,
         monitor,
+        playlistEditing,
     )
 }
 

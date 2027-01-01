@@ -763,13 +763,14 @@ private fun JukeboxVinylRecord(
     val accent = MaterialTheme.colorScheme.primary
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         // Soft ambient platter shadow lifting the vinyl disc off the dynamic background.
+        val scrim = MaterialTheme.colorScheme.scrim
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    0.82f to Color.Black.copy(alpha = 0.42f),
-                    0.96f to Color.Black.copy(alpha = 0.18f),
+                    0.82f to scrim.copy(alpha = 0.42f),
+                    0.96f to scrim.copy(alpha = 0.18f),
                     1.0f to Color.Transparent,
                     center = center,
                     radius = radius * 1.04f,

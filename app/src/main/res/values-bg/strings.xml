@@ -724,4 +724,50 @@
     <string name="settings_customize_typography_group">Typography &amp; icon</string>
     <string name="settings_customize_player_group">Now Playing &amp; navigation</string>
     <string name="about_upstream_section">Upstream project</string>
+    <string name="settings_updates_and_about">Updates &amp; about</string>
+
+    <!-- Generated mixes -->
+    <string name="nav_mixes">Миксове</string>
+    <string name="mixes_intro">Създайте микс от любими песни. Прегледайте предложенията и запазете плейлист на сървъра Downtify.</string>
+    <string name="mixes_unsupported">Сървърът изисква редактиране на плейлисти от мобилни приложения и подробно търсене в библиотеката. Обновете Downtify.</string>
+    <string name="mixes_library_only">Сървърът е в режим само библиотека. Външните предложения не са достъпни.</string>
+    <string name="mixes_empty_seeds">Харесайте песни, изберете библиотеката или въведете изпълнител и песен.</string>
+    <string name="mixes_empty_results">Няма предложения. Опитайте друга песен.</string>
+    <string name="mixes_partial">Някои търсения са неуспешни. Запазете наличните предложения или генерирайте отново.</string>
+    <plurals name="mixes_review">
+        <item quantity="one">Преглед · %1$d избрана</item>
+        <item quantity="other">Преглед · %1$d избрани</item>
+    </plurals>
+    <string name="mixes_name">Име на плейлиста</string>
+    <string name="mixes_fetch_explanation">Липсващите песни ще се изтеглят на сървъра и ще се добавят към нов ръчен плейлист. Съществуващите не се променят.</string>
+    <string name="mixes_save_fetch">Запази и изтегли</string>
+    <string name="mixes_saved">Запазени миксове</string>
+    <string name="mixes_seed_liked">Харесани песни</string>
+    <string name="mixes_seed_library">Моята библиотека</string>
+    <string name="mixes_seed_song">Песен</string>
+    <string name="mixes_artist">Изпълнител</string>
+    <string name="mixes_song">Песен</string>
+    <plurals name="mixes_size">
+        <item quantity="one">До %1$d песен</item>
+        <item quantity="other">До %1$d песни</item>
+    </plurals>
+    <string name="mixes_generate">Създай микс</string>
+    <plurals name="mixes_progress">
+        <item quantity="one">Добавена %1$d от %2$d</item>
+        <item quantity="other">Добавени %1$d от %2$d</item>
+    </plurals>
+    <string name="mixes_waiting">Изчакване на сървъра. Android може да забави обновяванията във фонов режим; отворете приложението отново.</string>
+    <string name="mixes_ready">Готов за слушане на сървъра, включително в уеб приложението.</string>
+    <string name="mixes_name_taken">Името е заето. Проверете библиотеката, ако предишният отговор е изгубен. Запазете с друго име.</string>
+    <string name="mixes_permission">Сървърът отказа действието. Проверете правата на акаунта и опитайте отново.</string>
+    <string name="mixes_missing_playlist">Плейлистът или необходима песен не е достъпен. Проверете уеб библиотеката; плейлист няма да бъде пресъздаден или заменен.</string>
+    <string name="mixes_download_failed">Някои песни още не са достъпни. Опитайте отново за останалите; готовите се запазват.</string>
+    <string name="mixes_unavailable">Няма връзка със сървъра или заявката е отказана. Проверете връзката и опитайте отново.</string>
+    <string name="mixes_open">Отвори плейлиста</string>
+    <string name="mixes_forget">Премахни от списъка</string>
+    <string name="mixes_forget_hint">Премахването на проследяването не отменя изтеглянията и не изтрива плейлиста.</string>
+    <string name="mixes_seed_label">Start from</string>
+    <string name="mixes_size_label">Mix length</string>
+    <string name="mixes_empty_title">Ready to build a mix</string>
+    <string name="mixes_empty_body">Pick a starting point and length above, then tap Generate mix.</string>
 </resources>

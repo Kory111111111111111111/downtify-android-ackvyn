@@ -59,6 +59,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
+import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.MediaListItem
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.PlayingBars
@@ -153,11 +154,10 @@ fun QueueScreen(
                     }
                     if (entries.isEmpty()) {
                         item(key = "empty") {
-                            Text(
-                                stringResource(R.string.player_queue_empty),
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(Spacing.xl).alpha(MUTED_ALPHA),
+                            EmptyState(
+                                icon = DowntifyIcons.Queue,
+                                title = stringResource(R.string.player_queue_empty),
+                                modifier = Modifier.padding(vertical = Spacing.xl),
                             )
                         }
                     }
@@ -219,12 +219,14 @@ private fun LazyListScope.entries(
 }
 
 /** The dragged row floats over the others, which slide out of its way. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 private fun LazyItemScope.reorderableModifier(dragging: Boolean, reorder: QueueReorder): Modifier = if (dragging) {
     Modifier.zIndex(1f).graphicsLayer {
         translationY = reorder.dragOffset
     }.shadow(8.dp, ListStyle.Separated.shapeOf(0, 1))
 } else {
-    Modifier.animateItem()
+    Modifier.animateItem(placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec())
 }
 
 @Composable

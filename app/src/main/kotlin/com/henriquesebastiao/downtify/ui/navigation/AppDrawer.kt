@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
@@ -120,23 +122,23 @@ private fun AppDrawerSheet(
 
             Spacer(Modifier.height(Spacing.xs))
 
-            destinations.forEach { destination ->
-                val isSelected = destination == selected
-                NavigationDrawerItem(
-                    label = { Text(stringResource(destination.label)) },
-                    selected = isSelected,
-                    onClick = { onSelect(destination) },
-                    icon = {
-                        Icon(
-                            painterResource(if (isSelected) destination.selectedIcon else destination.icon),
-                            contentDescription = null,
-                        )
-                    },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                )
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                destinations.forEach { destination ->
+                    val isSelected = destination == selected
+                    NavigationDrawerItem(
+                        label = { Text(stringResource(destination.label)) },
+                        selected = isSelected,
+                        onClick = { onSelect(destination) },
+                        icon = {
+                            Icon(
+                                painterResource(if (isSelected) destination.selectedIcon else destination.icon),
+                                contentDescription = null,
+                            )
+                        },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    )
+                }
             }
-
-            Spacer(Modifier.weight(1f))
 
             HorizontalDivider(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm))
             NavigationDrawerItem(
@@ -158,19 +160,26 @@ private fun AppDrawerSheet(
 }
 
 @Composable
-private fun DrawerSyncCard(
-    statusState: DrawerStatusState,
-    onRefreshSync: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun DrawerSyncCard(statusState: DrawerStatusState, onRefreshSync: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val (icon, tint, text) = when (statusState.status) {
         ServerStatus.Streaming ->
-            Triple(DowntifyIcons.Cloud, scheme.primary, stringResource(R.string.home_streaming_from, statusState.serverName))
+            Triple(
+                DowntifyIcons.Cloud,
+                scheme.primary,
+                stringResource(R.string.home_streaming_from, statusState.serverName),
+            )
+
         ServerStatus.Syncing ->
             Triple(DowntifyIcons.Refresh, scheme.primary, stringResource(R.string.home_syncing, statusState.serverName))
+
         ServerStatus.Unreachable ->
-            Triple(DowntifyIcons.Offline, scheme.outline, stringResource(R.string.home_unreachable, statusState.serverName))
+            Triple(
+                DowntifyIcons.Offline,
+                scheme.outline,
+                stringResource(R.string.home_unreachable, statusState.serverName),
+            )
+
         ServerStatus.DifferentServer ->
             Triple(DowntifyIcons.Warning, scheme.error, stringResource(R.string.home_different_server))
     }

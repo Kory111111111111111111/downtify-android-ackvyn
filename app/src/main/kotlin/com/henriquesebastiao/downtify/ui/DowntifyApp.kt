@@ -8,14 +8,13 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -83,6 +83,7 @@ import com.henriquesebastiao.downtify.feature.collection.CollectionRoute
 import com.henriquesebastiao.downtify.feature.connect.ConnectRoute
 import com.henriquesebastiao.downtify.feature.discover.DiscoverRoute
 import com.henriquesebastiao.downtify.feature.downloads.DownloadsRoute
+import com.henriquesebastiao.downtify.feature.mixes.MixesRoute as MixesScreenRoute
 import com.henriquesebastiao.downtify.feature.monitor.MonitorRoute
 import com.henriquesebastiao.downtify.feature.stats.StatsRoute as StatsScreenRoute
 import com.henriquesebastiao.downtify.feature.home.HomeRoute
@@ -124,6 +125,7 @@ import com.henriquesebastiao.downtify.ui.navigation.ChartsRoute as ChartsDestina
 import com.henriquesebastiao.downtify.ui.navigation.CustomizationRoute as CustomizationDestination
 import com.henriquesebastiao.downtify.ui.navigation.DiscoverRoute as DiscoverDestination
 import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsDestination
+import com.henriquesebastiao.downtify.ui.navigation.MixesRoute as MixesDestination
 import com.henriquesebastiao.downtify.ui.navigation.MonitorRoute as MonitorDestination
 import com.henriquesebastiao.downtify.ui.navigation.StatsRoute as StatsDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerDestination
@@ -327,37 +329,34 @@ private fun MainShell() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit) {
     val toAlbum: (String) -> Unit = { navController.navigate(AlbumRoute(it)) }
     val toArtist: (String) -> Unit = { navController.navigate(ArtistDestination(it)) }
     val toPlaylist: (String) -> Unit = { navController.navigate(PlaylistRoute(it)) }
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     NavHost(
         navController = navController,
         startDestination = HomeDestination,
         enterTransition = {
-            slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 5 } +
-                fadeIn(tween(220, easing = FastOutSlowInEasing))
+            slideInHorizontally(spatialSpec) { it / 5 } + fadeIn(effectsSpec)
         },
         exitTransition = {
-            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 } +
-                fadeOut(tween(180, easing = FastOutSlowInEasing))
+            slideOutHorizontally(spatialSpec) { -it / 10 } + fadeOut(effectsSpec)
         },
         popEnterTransition = {
-            slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 10 } +
-                fadeIn(tween(220, easing = FastOutSlowInEasing))
+            slideInHorizontally(spatialSpec) { -it / 10 } + fadeIn(effectsSpec)
         },
         popExitTransition = {
-            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 4 } +
-                fadeOut(tween(180, easing = FastOutSlowInEasing))
+            slideOutHorizontally(spatialSpec) { it / 4 } + fadeOut(effectsSpec)
         },
         predictivePopEnterTransition = { _ ->
-            slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 10 } +
-                fadeIn(tween(220, easing = FastOutSlowInEasing))
+            slideInHorizontally(spatialSpec) { -it / 10 } + fadeIn(effectsSpec)
         },
         predictivePopExitTransition = { _ ->
-            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 2 } +
-                fadeOut(tween(180, easing = FastOutSlowInEasing))
+            slideOutHorizontally(spatialSpec) { it / 2 } + fadeOut(effectsSpec)
         },
     ) {
         composable<HomeDestination> {
@@ -448,6 +447,9 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             StatsScreenRoute(onBack = onOpenMenu)
         }
         composable<MonitorDestination> { MonitorRoute(onBack = onOpenMenu) }
+        composable<MixesDestination> {
+            MixesScreenRoute(onBack = onOpenMenu, onOpenPlaylist = toPlaylist)
+        }
         composable<TrashDestination> { TrashScreenRoute(onBack = navController::popBackStack) }
         composable<SettingsDestination> {
             SettingsRoute(
@@ -626,11 +628,14 @@ private fun NowPlayingOverlay(
         )
     }
 
+    val overlaySpatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val overlayEffects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+
     // The queue unfolds over Now Playing from its queue button, as in Spotify.
     AnimatedVisibility(
         visible = open && queueOpen,
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
+        enter = slideInVertically(overlaySpatial) { it } + fadeIn(overlayEffects),
+        exit = slideOutVertically(overlaySpatial) { it } + fadeOut(overlayEffects),
     ) {
         QueueScreen(
             state = state,
@@ -648,8 +653,8 @@ private fun NowPlayingOverlay(
     // The lyrics, too, rise over Now Playing from its lyrics button.
     AnimatedVisibility(
         visible = open && lyricsOpen,
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
+        enter = slideInVertically(overlaySpatial) { it } + fadeIn(overlayEffects),
+        exit = slideOutVertically(overlaySpatial) { it } + fadeOut(overlayEffects),
     ) {
         LaunchedEffect(state.track?.id, streamTrack?.id) { player.loadLyrics() }
         LyricsScreen(

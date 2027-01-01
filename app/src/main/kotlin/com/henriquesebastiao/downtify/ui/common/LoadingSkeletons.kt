@@ -35,7 +35,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 
 /** Shared M3E-toned shimmer brush for skeleton placeholders. */
 @Composable
-fun shimmerBrush(): Brush {
+private fun shimmerBrush(): Brush {
     val scheme = MaterialTheme.colorScheme
     val transition = rememberInfiniteTransition(label = "skeletonShimmer")
     val progress by transition.animateFloat(
@@ -59,7 +59,7 @@ fun shimmerBrush(): Brush {
 }
 
 @Composable
-fun SkeletonBox(
+private fun SkeletonBox(
     modifier: Modifier = Modifier,
     shape: Shape = DowntifyShape.Section,
     brush: Brush = shimmerBrush(),

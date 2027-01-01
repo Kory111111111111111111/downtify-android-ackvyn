@@ -38,13 +38,12 @@ class SettingsScreenTest {
     fun groupsTheSettings() {
         show()
         listOf(
+            "Customize",
             "Playback",
             "Buffering & cache",
             "Downloads",
             "Gestures & controls",
-            "Appearance",
-            "Updates",
-            "About",
+            "Updates & about",
             "Server",
         ).forEach {
             compose.onNodeWithText(it).performScrollTo().assertExists()

@@ -739,4 +739,53 @@
     <string name="settings_customize_typography_group">Typography &amp; icon</string>
     <string name="settings_customize_player_group">Now Playing &amp; navigation</string>
     <string name="about_upstream_section">Upstream project</string>
+    <string name="settings_updates_and_about">Updates &amp; about</string>
+
+    <!-- Generated mixes -->
+    <string name="nav_mixes">Mix</string>
+    <string name="mixes_intro">Créez un mix à partir de vos chansons préférées. Vérifiez les recommandations et enregistrez une playlist sur votre serveur Downtify.</string>
+    <string name="mixes_unsupported">Le serveur doit prendre en charge la modification mobile des playlists et la recherche détaillée. Mettez Downtify à jour.</string>
+    <string name="mixes_library_only">Le serveur est en mode bibliothèque uniquement. Les recommandations externes sont indisponibles.</string>
+    <string name="mixes_empty_seeds">Aimez des chansons, choisissez votre bibliothèque ou saisissez un artiste et un titre.</string>
+    <string name="mixes_empty_results">Aucune recommandation trouvée. Essayez un autre titre.</string>
+    <string name="mixes_partial">Certaines recherches ont échoué. Enregistrez les recommandations disponibles ou recommencez.</string>
+    <plurals name="mixes_review">
+        <item quantity="one">Vérifier · %1$d sélectionné</item>
+        <item quantity="many">Vérifier · %1$d sélectionnés</item>
+        <item quantity="other">Vérifier · %1$d sélectionnés</item>
+    </plurals>
+    <string name="mixes_name">Nom de la playlist</string>
+    <string name="mixes_fetch_explanation">Les chansons manquantes sont téléchargées sur le serveur et ajoutées à une nouvelle playlist manuelle. Les playlists existantes restent inchangées.</string>
+    <string name="mixes_save_fetch">Enregistrer et télécharger</string>
+    <string name="mixes_saved">Mix enregistrés</string>
+    <string name="mixes_seed_liked">Titres aimés</string>
+    <string name="mixes_seed_library">Ma bibliothèque</string>
+    <string name="mixes_seed_song">Un titre</string>
+    <string name="mixes_artist">Artiste</string>
+    <string name="mixes_song">Titre</string>
+    <plurals name="mixes_size">
+        <item quantity="one">Jusqu’à %1$d titre</item>
+        <item quantity="many">Jusqu’à %1$d titres</item>
+        <item quantity="other">Jusqu’à %1$d titres</item>
+    </plurals>
+    <string name="mixes_generate">Générer un mix</string>
+    <plurals name="mixes_progress">
+        <item quantity="one">%1$d sur %2$d ajouté</item>
+        <item quantity="many">%1$d sur %2$d ajoutés</item>
+        <item quantity="other">%1$d sur %2$d ajoutés</item>
+    </plurals>
+    <string name="mixes_waiting">En attente du serveur. Android peut retarder les mises à jour en arrière-plan ; rouvrez l’application pour reprendre le suivi.</string>
+    <string name="mixes_ready">Prêt à écouter sur le serveur, y compris dans l’application web.</string>
+    <string name="mixes_name_taken">Ce nom est déjà utilisé. Si une réponse précédente a été perdue, vérifiez votre bibliothèque. Enregistrez sous un autre nom.</string>
+    <string name="mixes_permission">Le serveur a refusé cette action. Vérifiez les autorisations du compte avant de réessayer.</string>
+    <string name="mixes_missing_playlist">La playlist ou un titre requis est indisponible. Vérifiez la bibliothèque web ; aucune playlist ne sera recréée ni remplacée.</string>
+    <string name="mixes_download_failed">Certains titres restent indisponibles. Réessayez pour les titres restants ; les titres terminés sont conservés.</string>
+    <string name="mixes_unavailable">Le serveur est inaccessible ou a refusé la demande. Vérifiez la connexion et réessayez.</string>
+    <string name="mixes_open">Ouvrir la playlist</string>
+    <string name="mixes_forget">Retirer de cette liste</string>
+    <string name="mixes_forget_hint">Arrêter le suivi ne supprime pas la playlist et n’annule pas les téléchargements.</string>
+    <string name="mixes_seed_label">Start from</string>
+    <string name="mixes_size_label">Mix length</string>
+    <string name="mixes_empty_title">Ready to build a mix</string>
+    <string name="mixes_empty_body">Pick a starting point and length above, then tap Generate mix.</string>
 </resources>

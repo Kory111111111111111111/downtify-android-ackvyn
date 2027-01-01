@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -58,6 +56,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
+import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.ChartArtist
@@ -65,6 +64,7 @@ import com.henriquesebastiao.downtify.core.model.ChartPlaylist
 import com.henriquesebastiao.downtify.core.model.RemoteAlbum
 import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.ui.common.CoverCard
+import com.henriquesebastiao.downtify.ui.common.RefreshHeaderAction
 import com.henriquesebastiao.downtify.ui.common.SkeletonCoverGrid
 import com.henriquesebastiao.downtify.ui.common.SkeletonList
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
@@ -137,31 +137,12 @@ fun ChartsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.nav_charts)) },
-                    navigationIcon = {
-                        CircleButton(
-                            DowntifyIcons.Menu,
-                            stringResource(R.string.action_open_menu),
-                            onBack,
-                            Modifier.padding(start = Spacing.xs),
-                        )
-                    },
-                    actions = {
-                        if (state.refreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.padding(end = Spacing.md).size(22.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            CircleButton(
-                                DowntifyIcons.Refresh,
-                                stringResource(R.string.action_retry),
-                                onRefresh,
-                                Modifier.padding(end = Spacing.xs),
-                            )
-                        }
-                    },
+                PageHeader(
+                    title = stringResource(R.string.nav_charts),
+                    onBack = onBack,
+                    backLabel = stringResource(R.string.action_open_menu),
+                    navigationIcon = DowntifyIcons.Menu,
+                    actions = { RefreshHeaderAction(state.refreshing, onRefresh) },
                 )
                 PrimaryScrollableTabRow(
                     selectedTabIndex = state.tab.ordinal,
@@ -346,7 +327,9 @@ private fun TracksTab(
                             "#${origIdx + 1}",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.width(30.dp),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.widthIn(min = 38.dp),
                         )
                         Artwork(
                             url = song.coverUrl.ifBlank { null },
@@ -389,7 +372,6 @@ private fun TracksTab(
                     }
                 }
             }
-            item(key = "system-bar") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
         }
     }
 }

@@ -15,6 +15,7 @@ import coil3.request.crossfade
 import com.henriquesebastiao.downtify.core.data.charts.ChartsRepository
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
 import com.henriquesebastiao.downtify.core.data.discover.DiscoverRepository
+import com.henriquesebastiao.downtify.core.data.mixes.MixSaveRepository
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
@@ -41,6 +42,8 @@ class DowntifyApplication :
 
     @Inject lateinit var offline: OfflineRepository
 
+    @Inject lateinit var mixes: MixSaveRepository
+
     @Inject lateinit var settings: SettingsRepository
 
     @Inject lateinit var discover: DiscoverRepository
@@ -63,6 +66,7 @@ class DowntifyApplication :
         runCatching { Cast.getSingletonInstance(this).initialize() }
         syncCoordinator.start()
         offline.start()
+        mixes.start()
         UpdateScheduler.schedule(this)
         // Re-apply saved launcher icon alias after updates in case the package manager or launcher reset it.
         appScope.launch {

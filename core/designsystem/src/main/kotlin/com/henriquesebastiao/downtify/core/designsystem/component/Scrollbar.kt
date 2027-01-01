@@ -2,7 +2,6 @@ package com.henriquesebastiao.downtify.core.designsystem.component
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -106,7 +105,7 @@ private fun VerticalScrollbar(
 
     val barAlpha by animateFloatAsState(
         targetValue = if (active || dragging) 1f else 0f,
-        animationSpec = tween(durationMillis = if (active || dragging) FADE_IN_MS else FADE_OUT_MS),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "scrollbarAlpha",
     )
     val thumbWidth by animateDpAsState(
@@ -235,8 +234,6 @@ private val THUMB_WIDTH_DRAGGED = 6.dp
 private val EDGE_INSET = 4.dp
 private val MIN_THUMB = 48.dp
 private const val IDLE_SCROLL_ALPHA = 0.72f
-private const val FADE_IN_MS = 120
-private const val FADE_OUT_MS = 320
 private const val HIDE_DELAY_MS = 900L
 
 @PhonePreviews

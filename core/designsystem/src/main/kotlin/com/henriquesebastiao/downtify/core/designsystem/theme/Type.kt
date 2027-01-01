@@ -188,6 +188,15 @@ object DowntifyType {
     /** [hero] for titles with a long word (more than ~8 letters). */
     val heroSmall = hero.copy(fontSize = 44.sp)
 
+    /** Hero KPI value ("12.4 GB", "318") inside [KpiTile]. */
+    val kpi: TextStyle
+        @Composable @ReadOnlyComposable
+        get() = MaterialTheme.typography.displayMedium.copy(
+            fontSize = 40.sp,
+            lineHeight = 44.sp,
+            fontWeight = FontWeight.Bold,
+        )
+
     // Technical values (durations, bitrates, sample rates, sizes, formats): the app's own face, with
     // tabular figures so a value that changes doesn't shift.
     val dataLarge: TextStyle

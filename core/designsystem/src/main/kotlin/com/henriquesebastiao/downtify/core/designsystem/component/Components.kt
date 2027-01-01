@@ -168,7 +168,12 @@ fun SourceBadge(text: String, brand: SourceBrand, modifier: Modifier = Modifier)
             MaterialTheme.colorScheme.surfaceContainerHighest to
                 MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(color = container, contentColor = content, shape = RoundedCornerShape(4.dp), modifier = modifier) {
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = MaterialTheme.shapes.extraSmall,
+        modifier = modifier,
+    ) {
         Text(
             text,
             style = MaterialTheme.typography.labelSmall,

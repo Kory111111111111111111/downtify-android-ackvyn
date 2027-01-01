@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TrackDao {
+    @Query("SELECT id, file FROM tracks WHERE file IN (:files)")
+    suspend fun idsForFiles(files: List<String>): List<TrackFileId>
+
     @Query("SELECT id FROM tracks")
     suspend fun allIds(): List<String>
 
@@ -40,6 +43,8 @@ interface TrackDao {
     @Query("DELETE FROM sync_state")
     suspend fun clearSyncState()
 }
+
+data class TrackFileId(val id: String, val file: String)
 
 @Dao
 interface PlaylistDao {

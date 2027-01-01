@@ -33,6 +33,8 @@ class ApiFactory @Inject constructor(@DefaultClient private val client: OkHttpCl
     /** The web app's own routes a device may call: search, downloads, podcasts, Discover. */
     fun createWeb(baseUrl: String): WebApi = retrofit(baseUrl).create(WebApi::class.java)
 
+    fun createMix(baseUrl: String): MixApi = retrofit(baseUrl).create(MixApi::class.java)
+
     /** Web routes the server answers only when it's done: [createWeb] would time out first. */
     fun createWebPatient(baseUrl: String): WebApi = retrofit(baseUrl, patient = true).create(WebApi::class.java)
 

@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -55,6 +53,7 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
+import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.core.designsystem.component.Tag
 import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
@@ -63,6 +62,7 @@ import com.henriquesebastiao.downtify.core.model.MonitorIntervals
 import com.henriquesebastiao.downtify.core.model.MonitorWatchItem
 import com.henriquesebastiao.downtify.core.model.MonitorWatchKind
 import com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset
+import com.henriquesebastiao.downtify.ui.common.RefreshHeaderAction
 import com.henriquesebastiao.downtify.ui.common.SkeletonList
 import com.henriquesebastiao.downtify.ui.common.WebSessionLoginDialog
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
@@ -116,16 +116,11 @@ fun MonitorScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.nav_monitor)) },
-                    navigationIcon = {
-                        CircleButton(
-                            DowntifyIcons.Menu,
-                            stringResource(R.string.action_open_menu),
-                            onBack,
-                            Modifier.padding(start = Spacing.xs),
-                        )
-                    },
+                PageHeader(
+                    title = stringResource(R.string.nav_monitor),
+                    onBack = onBack,
+                    backLabel = stringResource(R.string.action_open_menu),
+                    navigationIcon = DowntifyIcons.Menu,
                     actions = {
                         if (state.canWrite) {
                             CircleButton(
@@ -135,19 +130,7 @@ fun MonitorScreen(
                                 Modifier.padding(end = Spacing.xs),
                             )
                         }
-                        if (state.refreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.padding(end = Spacing.md).size(22.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            CircleButton(
-                                DowntifyIcons.Refresh,
-                                stringResource(R.string.action_retry),
-                                onRefresh,
-                                Modifier.padding(end = Spacing.xs),
-                            )
-                        }
+                        RefreshHeaderAction(state.refreshing, onRefresh)
                     },
                 )
                 PrimaryTabRow(selectedTabIndex = state.tab.ordinal) {
@@ -262,7 +245,6 @@ fun MonitorScreen(
                         onDelete = { onDelete(item) },
                     )
                 }
-                item(key = "system-bar") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
             }
         }
     }

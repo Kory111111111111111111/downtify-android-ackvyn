@@ -114,20 +114,6 @@ private fun keepsWordsWhole(layout: TextLayoutResult, text: String): Boolean = !
 private const val HERO_MIN_SP = 28f
 private const val HERO_STEP_SP = 2f
 
-/** The hero's round 96 dp action (Material's large FAB), in the tertiary container. */
-@Composable
-fun HeroAction(icon: Int, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    LargeFloatingActionButton(
-        onClick = onClick,
-        shape = CircleShape,
-        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        modifier = modifier,
-    ) {
-        Icon(painterResource(icon), contentDescription = contentDescription, modifier = Modifier.size(40.dp))
-    }
-}
-
 @PhonePreviews
 @Composable
 private fun HeroPreview() {

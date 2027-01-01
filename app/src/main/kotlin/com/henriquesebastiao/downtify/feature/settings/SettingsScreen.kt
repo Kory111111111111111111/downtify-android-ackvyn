@@ -9,6 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -301,6 +305,18 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
         ) {
             ServerCard(state, onChangeServer = { dialog = SettingsDialog.Unpair }, onOpenWeb = actions.onOpenWeb)
 
+            Spacer(Modifier.height(Spacing.sm))
+            GroupedList(
+                listOf(
+                    GroupedRow(
+                        title = stringResource(R.string.settings_customize),
+                        summary = stringResource(R.string.settings_customize_summary),
+                        icon = DowntifyIcons.Palette,
+                        action = RowAction.Click(actions.onOpenCustomization, DowntifyIcons.ChevronRight),
+                    ),
+                ),
+            )
+
             CollapsibleSection(
                 title = stringResource(R.string.settings_playback),
                 expanded = playbackExpanded,
@@ -333,38 +349,21 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                 GroupedList(gestureRows(state, actions) { dialog = it })
             }
 
-            GroupTitle(stringResource(R.string.settings_appearance))
-            GroupedList(
-                listOf(
-                    GroupedRow(
-                        title = stringResource(R.string.settings_customize),
-                        summary = stringResource(R.string.settings_customize_summary),
-                        icon = DowntifyIcons.Palette,
-                        action = RowAction.Click(actions.onOpenCustomization, DowntifyIcons.ChevronRight),
-                    ),
-                ),
-            )
-
             CollapsibleSection(
-                title = stringResource(R.string.settings_updates),
+                title = stringResource(R.string.settings_updates_and_about),
                 expanded = updatesExpanded,
                 onToggle = { updatesExpanded = !updatesExpanded },
             ) {
-                GroupedList(updateRows(state, actions) { dialog = it })
-            }
-
-            GroupTitle(stringResource(R.string.settings_about))
-            GroupedList(
-                listOf(
-                    GroupedRow(
+                GroupedList(
+                    updateRows(state, actions) { dialog = it } + GroupedRow(
                         title = stringResource(R.string.settings_about_entry),
                         summary = stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
                         summaryValues = listOf(BuildConfig.VERSION_NAME),
                         icon = DowntifyIcons.Info,
                         action = RowAction.Click(actions.onOpenAbout, DowntifyIcons.ChevronRight),
                     ),
-                ),
-            )
+                )
+            }
 
             CollapsibleSection(
                 title = stringResource(R.string.settings_server),
@@ -812,6 +811,7 @@ private fun CacheLimitDialog(current: Int, onSelect: (Int) -> Unit, onDismiss: (
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CollapsibleSection(
     title: String,
@@ -821,6 +821,7 @@ private fun CollapsibleSection(
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 0f else -90f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "section-chevron",
     )
     Row(
@@ -847,7 +848,13 @@ private fun CollapsibleSection(
                 .rotate(rotation),
         )
     }
-    AnimatedVisibility(visible = expanded) {
+    AnimatedVisibility(
+        visible = expanded,
+        enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+            fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+            fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+    ) {
         content()
     }
 }
@@ -920,7 +927,7 @@ private fun StreamingQualityDialog(
                 } else {
                     Column(
                         Modifier
-                            .heightIn(max = 320.dp)
+                            .heightIn(max = 360.dp)
                             .selectableGroup()
                             .verticalScroll(rememberScrollState()),
                     ) {
@@ -1487,12 +1494,12 @@ internal fun AppIconDialog(selected: AppIcon, onSelect: (AppIcon) -> Unit, onDis
                 ) {
                     AppIcon.entries.forEach { icon ->
                         val isSelected = icon == selected
-                        val shape = RoundedCornerShape(18.dp)
+                        val shape = MaterialTheme.shapes.large
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(shape)
                                 .selectable(
                                     selected = isSelected,
                                     role = Role.RadioButton,

@@ -149,11 +149,10 @@ fun ShowScreen(
                     item(key = "header") { Header(state.show) }
                     if (state.episodes.isEmpty()) {
                         item(key = "empty") {
-                            Text(
-                                stringResource(R.string.show_no_episodes),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(Spacing.screen),
+                            EmptyState(
+                                icon = DowntifyIcons.Podcasts,
+                                title = stringResource(R.string.show_no_episodes),
+                                modifier = Modifier.padding(vertical = Spacing.xl),
                             )
                         }
                     }

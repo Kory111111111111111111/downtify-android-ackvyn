@@ -725,4 +725,50 @@
     <string name="settings_customize_typography_group">Typography &amp; icon</string>
     <string name="settings_customize_player_group">Now Playing &amp; navigation</string>
     <string name="about_upstream_section">Upstream project</string>
+    <string name="settings_updates_and_about">Updates &amp; about</string>
+
+    <!-- Generated mixes -->
+    <string name="nav_mixes">Mixek</string>
+    <string name="mixes_intro">Készítsen mixet kedvelt dalokból. Nézze át az ajánlásokat, majd mentse lejátszási listaként a Downtify szerverére.</string>
+    <string name="mixes_unsupported">A szervernek támogatnia kell a mobilos listaszerkesztést és a részletes keresést. Frissítse a Downtify szervert.</string>
+    <string name="mixes_library_only">A szerver csak könyvtár módban van. Külső ajánlások nem érhetők el.</string>
+    <string name="mixes_empty_seeds">Kedveljen dalokat, válassza a könyvtárat, vagy adjon meg előadót és dalt.</string>
+    <string name="mixes_empty_results">Nincsenek ajánlások. Próbáljon másik dalt.</string>
+    <string name="mixes_partial">Néhány keresés sikertelen. Mentheti a meglévő ajánlásokat, vagy újra próbálhatja.</string>
+    <plurals name="mixes_review">
+        <item quantity="one">Áttekintés · %1$d kijelölve</item>
+        <item quantity="other">Áttekintés · %1$d kijelölve</item>
+    </plurals>
+    <string name="mixes_name">Lista neve</string>
+    <string name="mixes_fetch_explanation">A hiányzó dalok a szerverre töltődnek le, majd új kézi listára kerülnek. A meglévő listák nem változnak.</string>
+    <string name="mixes_save_fetch">Mentés és letöltés</string>
+    <string name="mixes_saved">Mentett mixek</string>
+    <string name="mixes_seed_liked">Kedvelt dalok</string>
+    <string name="mixes_seed_library">Saját könyvtár</string>
+    <string name="mixes_seed_song">Egy dal</string>
+    <string name="mixes_artist">Előadó</string>
+    <string name="mixes_song">Dal</string>
+    <plurals name="mixes_size">
+        <item quantity="one">Legfeljebb %1$d dal</item>
+        <item quantity="other">Legfeljebb %1$d dal</item>
+    </plurals>
+    <string name="mixes_generate">Mix készítése</string>
+    <plurals name="mixes_progress">
+        <item quantity="one">%1$d / %2$d hozzáadva</item>
+        <item quantity="other">%1$d / %2$d hozzáadva</item>
+    </plurals>
+    <string name="mixes_waiting">Várakozás a szerverre. Az Android késleltetheti a háttérfrissítést; nyissa meg újra az alkalmazást.</string>
+    <string name="mixes_ready">A szerveren és a webalkalmazásban is hallgatható.</string>
+    <string name="mixes_name_taken">A név már foglalt. Ha egy korábbi válasz elveszett, ellenőrizze a könyvtárat. Mentse más néven.</string>
+    <string name="mixes_permission">A szerver elutasította a műveletet. Ellenőrizze a fiók jogosultságait.</string>
+    <string name="mixes_missing_playlist">A lista vagy egy szükséges dal nem érhető el. Ellenőrizze a webes könyvtárat; a lista nem jön létre újra és nem lesz felülírva.</string>
+    <string name="mixes_download_failed">Néhány dal még nem érhető el. Próbálja újra a hiányzókat; a kész dalok megmaradnak.</string>
+    <string name="mixes_unavailable">A szerver nem érhető el, vagy elutasította a kérést. Ellenőrizze a kapcsolatot és próbálja újra.</string>
+    <string name="mixes_open">Lista megnyitása</string>
+    <string name="mixes_forget">Eltávolítás ebből a listából</string>
+    <string name="mixes_forget_hint">A követés leállítása nem törli a listát és nem szakítja meg a szerver letöltéseit.</string>
+    <string name="mixes_seed_label">Start from</string>
+    <string name="mixes_size_label">Mix length</string>
+    <string name="mixes_empty_title">Ready to build a mix</string>
+    <string name="mixes_empty_body">Pick a starting point and length above, then tap Generate mix.</string>
 </resources>

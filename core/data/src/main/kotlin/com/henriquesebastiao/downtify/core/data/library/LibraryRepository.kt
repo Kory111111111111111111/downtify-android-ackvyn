@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
@@ -77,6 +79,7 @@ class LibraryRepository @Inject constructor(
     val successfulSync: StateFlow<Long> = successful.asStateFlow()
 
     private val lyricsCache = LruCache<String, Lyrics>(LYRICS_CACHE_SIZE)
+    private val syncLock = Mutex()
 
     private fun api(): DowntifyApi? = sessions.current?.let { apis.create(it.baseUrl) }
 
@@ -85,7 +88,9 @@ class LibraryRepository @Inject constructor(
      * to rescan its folder now (pull to refresh). Returns false when the server
      * couldn't be reached.
      */
-    suspend fun sync(refresh: Boolean = false): Boolean {
+    suspend fun sync(refresh: Boolean = false): Boolean = syncLock.withLock { syncLocked(refresh) }
+
+    private suspend fun syncLocked(refresh: Boolean): Boolean {
         val session = sessions.current ?: return false
         val api = apis.create(session.baseUrl)
         status.value = SyncStatus.Syncing
@@ -138,15 +143,14 @@ class LibraryRepository @Inject constructor(
     }
 
     /** Adds [trackId] to an existing manual playlist, or creates it first when [createIfMissing] is true. */
-    suspend fun addTrackToPlaylist(
-        name: String,
-        trackId: String,
-        createIfMissing: Boolean = false,
-    ): Result<Boolean> {
+    suspend fun addTrackToPlaylist(name: String, trackId: String, createIfMissing: Boolean = false): Result<Boolean> {
         val session = sessions.current ?: return Result.failure(IllegalStateException("Not paired"))
         val api = apis.create(session.baseUrl)
         return try {
-            val exists = playlists.value.any { it.name.equals(name, ignoreCase = true) || it.title.equals(name, ignoreCase = true) }
+            val exists = playlists.value.any {
+                it.name.equals(name, ignoreCase = true) ||
+                    it.title.equals(name, ignoreCase = true)
+            }
             if (!exists && createIfMissing) {
                 api.createPlaylist(CreatePlaylistRequest(name))
             }

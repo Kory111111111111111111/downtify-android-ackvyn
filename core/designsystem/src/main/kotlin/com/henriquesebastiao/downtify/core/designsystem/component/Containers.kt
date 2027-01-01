@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
+import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyType
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 
 /** A [SectionCard]'s container: a surface step, or a container tone for a highlight. */
@@ -169,11 +170,7 @@ fun KpiTile(value: String, label: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             value,
-            style = MaterialTheme.typography.displayMedium.copy(
-                fontSize = 40.sp,
-                lineHeight = 44.sp,
-                fontWeight = FontWeight.Bold,
-            ),
+            style = DowntifyType.kpi,
             maxLines = 1,
             softWrap = false,
             autoSize = KpiAutoSize,

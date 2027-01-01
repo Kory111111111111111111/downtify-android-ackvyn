@@ -595,6 +595,7 @@
     <string name="settings_client_certificate_active">Presenting “%1$s” from Android’s credential storage when the server asks for a client certificate.</string>
     <string name="settings_client_certificate_change">Change</string>
     <string name="settings_client_certificate_remove">Remove</string>
+    <string name="settings_updates_and_about">Updates &amp; about</string>
     <string name="settings_updates">Updates</string>
     <string name="settings_update_check">Check for updates</string>
     <string name="settings_update_checking">Checking GitHub releases…</string>
@@ -709,7 +710,7 @@
     <string name="web_session_body">Sign in with your Downtify account once to add/edit Monitor watches and subscribe to podcasts inside the app. Your library and downloads stay intact.</string>
     <string name="web_session_unlock">Unlock editing</string>
     <string name="podcasts_find">Find podcast</string>
-    <string name="podcasts_search_hint">Search by name or paste an RSS feed URL</string>
+    <string name="podcasts_search_hint">Search or paste RSS link</string>
     <string name="podcasts_subscribe">Subscribe</string>
     <string name="podcasts_subscribed">Subscribed to %1$s</string>
     <string name="podcasts_already_subscribed">Already following</string>
@@ -725,4 +726,49 @@
     <string name="podcasts_category_news">News</string>
     <string name="podcasts_category_true_crime">True crime</string>
     <string name="podcasts_category_science">Science</string>
+
+    <!-- Generated mixes -->
+    <string name="nav_mixes">Mixes</string>
+    <string name="mixes_intro">Build a custom playlist from your taste, then review before saving.</string>
+    <string name="mixes_seed_label">Start from</string>
+    <string name="mixes_size_label">Mix length</string>
+    <string name="mixes_empty_title">Ready to build a mix</string>
+    <string name="mixes_empty_body">Pick a starting point and length above, then tap Generate mix.</string>
+    <string name="mixes_unsupported">Your server needs mobile playlist editing and detailed library lookup. Update Downtify to use saved mixes.</string>
+    <string name="mixes_library_only">Your server is in library-only mode. External recommendations are unavailable.</string>
+    <string name="mixes_empty_seeds">Like some songs, choose your library, or enter an artist and song to start.</string>
+    <string name="mixes_empty_results">No recommendations were found. Try another seed.</string>
+    <string name="mixes_partial">Some seed searches failed. You can save the available recommendations or generate again.</string>
+    <plurals name="mixes_review">
+        <item quantity="one">Review · %1$d selected</item>
+        <item quantity="other">Review · %1$d selected</item>
+    </plurals>
+    <string name="mixes_name">Playlist name</string>
+    <string name="mixes_fetch_explanation">Saving fetches missing songs on the server and adds them to a new manual playlist. Existing playlists are untouched.</string>
+    <string name="mixes_save_fetch">Save and fetch</string>
+    <string name="mixes_saved">Saved mixes</string>
+    <string name="mixes_seed_liked">Liked songs</string>
+    <string name="mixes_seed_library">My library</string>
+    <string name="mixes_seed_song">A song</string>
+    <string name="mixes_artist">Artist</string>
+    <string name="mixes_song">Song</string>
+    <plurals name="mixes_size">
+        <item quantity="one">Up to %1$d song</item>
+        <item quantity="other">Up to %1$d songs</item>
+    </plurals>
+    <string name="mixes_generate">Generate mix</string>
+    <plurals name="mixes_progress">
+        <item quantity="one">%1$d of %2$d added</item>
+        <item quantity="other">%1$d of %2$d added</item>
+    </plurals>
+    <string name="mixes_waiting">Waiting for the server. Android may delay background updates; reopening the app resumes tracking.</string>
+    <string name="mixes_ready">Ready to listen on the server, including in the web app.</string>
+    <string name="mixes_name_taken">That playlist name is taken. If a previous create response was lost, check your library. Start a new save with a different name.</string>
+    <string name="mixes_permission">The server refused this action. Check your account permissions before retrying.</string>
+    <string name="mixes_missing_playlist">The playlist or a required track is unavailable. Check the web library; this save will not recreate or replace a playlist.</string>
+    <string name="mixes_download_failed">Some songs are still unavailable. Retry to fetch the remaining songs and keep the completed ones.</string>
+    <string name="mixes_unavailable">The server could not be reached or refused the request. Check your connection and retry.</string>
+    <string name="mixes_open">Open playlist</string>
+    <string name="mixes_forget">Remove from this list</string>
+    <string name="mixes_forget_hint">Removing tracking does not cancel server downloads or delete the playlist.</string>
 </resources>

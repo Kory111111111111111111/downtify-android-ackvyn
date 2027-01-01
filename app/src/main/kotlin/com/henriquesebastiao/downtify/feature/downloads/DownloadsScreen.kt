@@ -77,6 +77,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.designsystem.theme.withDataValues
+import com.henriquesebastiao.downtify.ui.common.GroupTitle
 import com.henriquesebastiao.downtify.core.model.OfflinePlanner
 import com.henriquesebastiao.downtify.core.model.OfflineProgress
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -228,14 +229,7 @@ private fun Tabs(selected: DownloadsTab, onTab: (DownloadsTab) -> Unit) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(start = Spacing.screen + Spacing.xs, end = Spacing.screen, top = Spacing.md)
-            .semantics { heading() },
-    )
+    GroupTitle(text)
 }
 
 /** "The server is downloading 13 songs · Harbor Nights · 4 of 9" — opens the server's side. */

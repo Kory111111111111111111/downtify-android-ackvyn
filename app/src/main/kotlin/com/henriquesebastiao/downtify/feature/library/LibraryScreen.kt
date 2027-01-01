@@ -203,7 +203,10 @@ fun LibraryScreen(
             // The content sits on its own panel under the tinted header, as the v3 library draws it.
             Surface(
                 color = scheme.surfaceContainerLowest,
-                shape = RoundedCornerShape(topStart = PANEL_CORNER, topEnd = PANEL_CORNER),
+                shape = DowntifyShape.Hero.copy(
+                    bottomStart = androidx.compose.foundation.shape.CornerSize(0),
+                    bottomEnd = androidx.compose.foundation.shape.CornerSize(0),
+                ),
                 modifier = Modifier.fillMaxSize().padding(top = Spacing.xs),
             ) {
                 Column {
@@ -562,7 +565,6 @@ private val listGap = Arrangement.spacedBy(ListStyle.Separated.gap)
 
 /** Songs are a long list: closer together, as PixelPlayer's. */
 private val songsGap = Arrangement.spacedBy(Spacing.xs)
-private val PANEL_CORNER = 32.dp
 private val TOOLBAR_BUTTON = 48.dp
 private const val TINT_ALPHA = 0.18f
 private const val HALF_TURN = 180f

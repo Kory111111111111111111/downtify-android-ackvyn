@@ -20,6 +20,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object MonitorRoute
 
+@Serializable data object MixesRoute
+
 /** The server's music trash (an admin's pairing, while the server has it on). */
 @Serializable data object TrashRoute
 
@@ -78,6 +80,7 @@ enum class DrawerDestination(
     val statsOnly: Boolean = false,
 ) {
     Discover(DiscoverRoute, R.string.home_shortcut_discover, DowntifyIcons.Explore, DowntifyIcons.Explore),
+    Mixes(MixesRoute, R.string.nav_mixes, DowntifyIcons.Playlist, DowntifyIcons.Playlist),
     Charts(ChartsRoute, R.string.nav_charts, DowntifyIcons.Charts, DowntifyIcons.Charts),
     Similar(SimilarRoute(), R.string.home_shortcut_similar, DowntifyIcons.Graphic, DowntifyIcons.Graphic),
     Podcasts(PodcastsRoute, R.string.home_shortcut_podcasts, DowntifyIcons.Podcasts, DowntifyIcons.Podcasts),

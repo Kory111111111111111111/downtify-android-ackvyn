@@ -292,26 +292,11 @@ private fun InlinePodcastDiscovery(
         }
 
         item(key = "search-bar") {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.podcasts_search_hint)) },
-                singleLine = true,
-                trailingIcon = {
-                    IconButton(
-                        onClick = { onSearch(query) },
-                        enabled = query.isNotBlank() && !state.browseLoading,
-                    ) {
-                        Icon(
-                            painterResource(DowntifyIcons.Search),
-                            contentDescription = stringResource(R.string.podcasts_search_action),
-                        )
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
-                shape = DowntifyShape.Section,
-                modifier = Modifier.fillMaxWidth(),
+            PodcastSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                searching = state.browseLoading,
+                onSearch = { onSearch(query) },
             )
         }
 
@@ -373,26 +358,11 @@ private fun FindPodcastDialog(
         title = { Text(stringResource(R.string.podcasts_find)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.podcasts_search_hint)) },
-                    singleLine = true,
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { onSearch(query) },
-                            enabled = query.isNotBlank() && !state.browseLoading,
-                        ) {
-                            Icon(
-                                painterResource(DowntifyIcons.Search),
-                                contentDescription = stringResource(R.string.podcasts_search_action),
-                            )
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
-                    shape = DowntifyShape.Section,
-                    modifier = Modifier.fillMaxWidth(),
+                PodcastSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    searching = state.browseLoading,
+                    onSearch = { onSearch(query) },
                 )
                 CategoryChipRow(
                     selected = state.selectedCategory,
@@ -436,6 +406,36 @@ private fun FindPodcastDialog(
                 Text(stringResource(R.string.action_close))
             }
         },
+    )
+}
+
+@Composable
+private fun PodcastSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    searching: Boolean,
+    onSearch: () -> Unit,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(stringResource(R.string.podcasts_search_hint)) },
+        singleLine = true,
+        trailingIcon = {
+            IconButton(
+                onClick = onSearch,
+                enabled = query.isNotBlank() && !searching,
+            ) {
+                Icon(
+                    painterResource(DowntifyIcons.Search),
+                    contentDescription = stringResource(R.string.podcasts_search_action),
+                )
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        shape = DowntifyShape.Section,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
