@@ -14,11 +14,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 
 /** Shared header refresh button that swaps to a compact progress indicator while refreshing. */
 @Composable
-fun RefreshHeaderAction(
-    refreshing: Boolean,
-    onRefresh: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun RefreshHeaderAction(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
     if (refreshing) {
         CircularProgressIndicator(
             modifier = modifier.padding(end = Spacing.md).size(22.dp),

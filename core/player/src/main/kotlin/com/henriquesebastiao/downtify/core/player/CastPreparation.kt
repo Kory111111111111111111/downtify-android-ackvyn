@@ -51,11 +51,7 @@ internal class CastPreparation(
         return ready(streams.size, coverSlotForItem, response)
     }
 
-    private fun ready(
-        streamCount: Int,
-        coverSlotForItem: IntArray,
-        response: ServerResult<SignedUrls>,
-    ): Result {
+    private fun ready(streamCount: Int, coverSlotForItem: IntArray, response: ServerResult<SignedUrls>): Result {
         val signed = (response as? ServerResult.Ok)?.value ?: return Result.Failed
         val expected = streamCount + coverSlotForItem.count { it >= 0 }
         if (signed.urls.size != expected) return Result.Failed
@@ -85,12 +81,15 @@ internal class CastPreparation(
 
     private fun signableStream(item: SavedPlaybackItem): SignableUrl? = when {
         item.videoId != null || StreamIds.isStream(item.mediaId) -> null
+
         item.episodeId != null || EpisodeIds.isEpisode(item.mediaId) -> {
             val file = item.episodeFile
             val matchingId = item.episodeId != null && EpisodeIds.episodeIdOf(item.mediaId) == item.episodeId
             if (matchingId && file != null && safePath(file)) SignableUrl("/downloads/$file") else null
         }
+
         safeSegment(item.mediaId) -> SignableUrl("/api/v1/tracks/${item.mediaId}/stream")
+
         else -> null
     }
 

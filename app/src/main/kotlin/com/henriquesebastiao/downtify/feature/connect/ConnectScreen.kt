@@ -348,6 +348,9 @@ private fun AddressStep(
             ) { DowntifyLogo(size = 48.dp) }
         }
         Column(Modifier.padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (ServerAddress.isCleartextBeyondLan(state.address)) {
+                Notice(stringResource(R.string.sign_in_cleartext_warning), DowntifyIcons.Warning)
+            }
             OutlinedTextField(
                 value = state.address,
                 onValueChange = onAddressChange,

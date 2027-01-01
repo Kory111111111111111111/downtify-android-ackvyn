@@ -102,6 +102,7 @@ data class PendingListenEntity(
     /** ISO 8601, UTC. */
     val playedAt: String,
     val createdAt: Long,
+    @androidx.room.ColumnInfo(defaultValue = "''") val owner: String = "",
 )
 
 /** A collection kept on the phone (see [OfflineCollection]). */

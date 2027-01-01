@@ -4,6 +4,7 @@ import com.henriquesebastiao.downtify.core.data.ServerResult
 import com.henriquesebastiao.downtify.core.data.callServer
 import com.henriquesebastiao.downtify.core.model.EpisodeProgress
 import com.henriquesebastiao.downtify.core.model.PodcastEpisode
+import com.henriquesebastiao.downtify.core.model.PodcastSearchResult
 import com.henriquesebastiao.downtify.core.model.PodcastShow
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.PublicPodcastCatalog
@@ -46,15 +47,15 @@ class PodcastsRepository @Inject constructor(
         callServer(sessions, apis) { api -> api.podcastShows().map { it.toModel() } }
 
     /** Top podcasts chart from Apple's public unauthenticated RSS feed. */
-    suspend fun topCharts(forceRefresh: Boolean = false): List<PodcastSearchResultDto> =
-        publicCatalog.topCharts(forceRefresh)
+    suspend fun topCharts(forceRefresh: Boolean = false): List<PodcastSearchResult> =
+        publicCatalog.topCharts(forceRefresh).map { it.toModel() }
 
     /**
      * Searches podcasts. Uses Downtify's `GET /api/podcasts/search?q=...` when the user has an
      * active web session cookie, falling back seamlessly to Apple's public iTunes Search API so
      * category browsing and search always work even before signing in.
      */
-    suspend fun search(query: String): List<PodcastSearchResultDto> {
+    suspend fun search(query: String): List<PodcastSearchResult> {
         val clean = query.trim()
         if (clean.isBlank()) return emptyList()
         if (sessions.currentWebSessionCookie != null) {
@@ -62,18 +63,18 @@ class PodcastsRepository @Inject constructor(
                 PublicPodcastCatalog.parseServerSearch(api.searchPodcasts(clean))
             }
             if (serverResult is ServerResult.Ok && serverResult.value.isNotEmpty()) {
-                return serverResult.value
+                return serverResult.value.map { it.toModel() }
             }
         }
-        return publicCatalog.search(clean)
+        return publicCatalog.search(clean).map { it.toModel() }
     }
 
     /** Subscribes to a catalog/search result, resolving its RSS `feedUrl` from Apple ID if needed. */
-    suspend fun subscribeItem(item: PodcastSearchResultDto): ServerResult<PodcastShow> {
+    suspend fun subscribeItem(item: PodcastSearchResult): ServerResult<PodcastShow> {
         val resolved = if (!item.feedUrl.isNullOrBlank()) {
             item
         } else if (item.appleId.isNotBlank()) {
-            publicCatalog.lookupByAppleId(item.appleId) ?: return ServerResult.Failed(null)
+            publicCatalog.lookupByAppleId(item.appleId)?.toModel() ?: return ServerResult.Failed(null)
         } else {
             return subscribeUrl(item.subscribeUrl)
         }
@@ -114,11 +115,10 @@ class PodcastsRepository @Inject constructor(
         }
     }
 
-    suspend fun unsubscribe(showId: Long): ServerResult<Unit> =
-        callServer(sessions, apis) { api ->
-            val response = api.deletePodcastShow(showId)
-            if (!response.isSuccessful) throw HttpException(response)
-        }
+    suspend fun unsubscribe(showId: Long): ServerResult<Unit> = callServer(sessions, apis) { api ->
+        val response = api.deletePodcastShow(showId)
+        if (!response.isSuccessful) throw HttpException(response)
+    }
 
     suspend fun episodes(showId: Long): ServerResult<ShowEpisodes> = callServer(sessions, apis) { api ->
         val answer = api.podcastEpisodes(showId)
@@ -155,3 +155,7 @@ class PodcastsRepository @Inject constructor(
         return this
     }
 }
+
+private fun PodcastSearchResultDto.toModel() = PodcastSearchResult(
+    id, appleId, name, title, author, artist, artworkUrl, feedUrl, url,
+)

@@ -12,6 +12,7 @@ import com.henriquesebastiao.downtify.core.data.db.PendingListenEntity
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.dto.ListenRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import com.henriquesebastiao.downtify.core.network.session.cacheOwner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -32,12 +33,14 @@ class ListenReporter @Inject constructor(
     private val apis: ApiFactory,
 ) {
     suspend fun report(trackId: String, playId: String, playedAt: Instant) {
+        val owner = sessions.current?.cacheOwner ?: return
         db.pendingListens().insert(
             PendingListenEntity(
                 playId = playId,
                 trackId = trackId,
                 playedAt = playedAt.truncatedTo(ChronoUnit.SECONDS).toString(),
                 createdAt = System.currentTimeMillis(),
+                owner = owner,
             ),
         )
         schedule()
@@ -58,12 +61,16 @@ class ListenReporter @Inject constructor(
         val dao = db.pendingListens()
         val store = object : PendingListenStore {
             override suspend fun oldest(limit: Int) =
-                dao.oldest(limit).map { PendingListen(it.playId, it.trackId, it.playedAt) }
+                dao.oldestForOwner(session.cacheOwner, limit).map { PendingListen(it.playId, it.trackId, it.playedAt) }
 
             override suspend fun remove(playId: String) = dao.delete(playId)
         }
         val sender = ListenSender { listen ->
-            api.reportListen(ListenRequest(listen.trackId, listen.playId, listen.playedAt)).code()
+            if (sessions.current?.cacheOwner != session.cacheOwner) throw java.io.IOException("Pairing changed")
+            api.reportListen(
+                ListenRequest(listen.trackId, listen.playId, listen.playedAt),
+                "Bearer ${session.token}",
+            ).code()
         }
         return ListenFlusher(store, sender).flush()
     }

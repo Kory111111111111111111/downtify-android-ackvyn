@@ -199,15 +199,7 @@ internal object CastV2Protocol {
         } else {
             null
         }
-        val itemsJson = status.optJSONArray("items")
-        val itemIds = buildList {
-            if (itemsJson != null) {
-                for (i in 0 until itemsJson.length()) {
-                    val id = itemsJson.optJSONObject(i)?.optInt("itemId", -1) ?: -1
-                    if (id >= 0) add(id)
-                }
-            }
-        }
+        val itemIds = parseQueueItemIds(status.optJSONArray("items"))
         val repeatMode = status.optString("repeatMode").takeIf { it.isNotEmpty() }
         CastV2MediaStatus(
             mediaSessionId = mediaSessionId,
@@ -220,6 +212,14 @@ internal object CastV2Protocol {
             repeatMode = repeatMode,
         )
     }.getOrNull()
+
+    private fun parseQueueItemIds(items: JSONArray?): List<Int> = buildList {
+        if (items == null) return@buildList
+        for (index in 0 until items.length()) {
+            val id = items.optJSONObject(index)?.optInt("itemId", -1) ?: -1
+            if (id >= 0) add(id)
+        }
+    }
 
     private fun buildQueueItemsArray(items: List<CastV2QueueItem>): JSONArray {
         val array = JSONArray()

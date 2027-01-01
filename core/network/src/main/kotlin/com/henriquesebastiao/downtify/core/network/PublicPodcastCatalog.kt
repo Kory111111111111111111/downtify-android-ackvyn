@@ -80,14 +80,14 @@ class PublicPodcastCatalog @Inject constructor() {
         return try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
-                val body = response.body?.string().orEmpty()
+                val body = response.body.string()
                 if (body.isBlank()) return null
                 NetworkJson.parseToJsonElement(body).jsonObject
             }
         } catch (e: IOException) {
             Log.d(TAG, "Public podcast catalog request failed", e)
             null
-        } catch (e: RuntimeException) {
+        } catch (e: IllegalArgumentException) {
             Log.w(TAG, "Public podcast catalog parse failed", e)
             null
         }
@@ -95,7 +95,8 @@ class PublicPodcastCatalog @Inject constructor() {
 
     companion object {
         private const val TAG = "PublicPodcastCatalog"
-        private const val TOP_CHARTS_URL = "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/25/podcasts.json"
+        private const val TOP_CHARTS_URL =
+            "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/25/podcasts.json"
         private const val ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
         private const val ITUNES_LOOKUP_URL = "https://itunes.apple.com/lookup"
 

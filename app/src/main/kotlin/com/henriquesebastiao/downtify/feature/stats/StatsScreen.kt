@@ -55,11 +55,7 @@ import com.henriquesebastiao.downtify.ui.common.WebSessionLoginDialog
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
-fun StatsRoute(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: StatsViewModel = hiltViewModel(),
-) {
+fun StatsRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: StatsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showLogin by remember { mutableStateOf(false) }
     StatsScreen(

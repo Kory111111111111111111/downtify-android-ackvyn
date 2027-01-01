@@ -106,6 +106,7 @@ internal object CastV2Framing {
                         5 -> payloadType = value.toInt()
                     }
                 }
+
                 WIRE_LENGTH_DELIMITED -> {
                     val (lenLong, afterLen) = readVarint(bytes, pos)
                     val len = lenLong.toInt()
@@ -122,6 +123,7 @@ internal object CastV2Framing {
                         7 -> payloadBinary = slice
                     }
                 }
+
                 else -> throw IOException("Unsupported CastV2 wire type: $wireType")
             }
         }

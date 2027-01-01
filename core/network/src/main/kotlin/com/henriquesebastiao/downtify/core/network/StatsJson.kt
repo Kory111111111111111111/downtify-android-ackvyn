@@ -21,7 +21,12 @@ object StatsJson {
             totalAlbums = listening.int("albums", "total_albums", "albums_count"),
             totalArtists = listening.int("artists", "total_artists", "artists_count"),
             totalPlays = listening.int("plays", "total_plays", "play_count"),
-            totalListenSeconds = listening.long("seconds", "total_listen_seconds", "listen_seconds", "total_duration_seconds"),
+            totalListenSeconds = listening.long(
+                "seconds",
+                "total_listen_seconds",
+                "listen_seconds",
+                "total_duration_seconds",
+            ),
             topTracks = rankItems((listening["top_tracks"] ?: obj["top_tracks"]) as? JsonArray),
             topArtists = rankItems((listening["top_artists"] ?: obj["top_artists"]) as? JsonArray),
             topAlbums = rankItems((listening["top_albums"] ?: obj["top_albums"]) as? JsonArray),

@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -385,6 +386,20 @@ class PlayerController @Inject constructor(
     private fun refresh(queueChanged: Boolean = false) {
         val player = controller ?: return
         val item = player.currentMediaItem
+        // During Cast handoff (GMS CastPlayer switching to an empty RemoteCastPlayer or Native
+        // CastV2 connecting before signed URLs finish loading), keep the last known track visible
+        // in a buffering state so the mini-player and controls never vanish and pop back in.
+        val castHandoff = item == null &&
+            player.playbackState != Player.STATE_ENDED &&
+            (
+                player.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE ||
+                    nativeCastStateHolder.state.value.connecting
+                )
+        if (castHandoff && mutableState.value.hasMedia) {
+            mutableState.update { old -> old.copy(isPlaying = false, isBuffering = true) }
+            ticker?.cancel()
+            return
+        }
         val (track, episode, stream) = contentOf(item)
         // Walking the whole list is the costly part: only when the list, its order or the current item moved.
         val upNext = if (queueChanged) upNextOf(player) else mutableState.value.upNext

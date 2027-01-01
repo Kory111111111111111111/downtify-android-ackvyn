@@ -1,3 +1,4 @@
+import java.io.File
 import com.android.build.api.dsl.CommonExtension
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
@@ -28,7 +29,19 @@ internal fun Project.configureKotlinAndroid(extension: CommonExtension) {
         lint.disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
     // Hilt generates test sources even in modules that have no unit tests yet.
-    tasks.withType<Test>().configureEach { failOnNoDiscoveredTests.set(false) }
+    tasks.withType<Test>().configureEach {
+        failOnNoDiscoveredTests.set(false)
+        // Native SQLite still hits MAX_PATH on Windows when Robolectric appends a test name
+        // to the agent sandbox's long temporary directory. Keep the JVM temp root short.
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            val localAppData = System.getenv("LOCALAPPDATA")
+            if (localAppData != null) {
+                val testTempDirectory = File(localAppData, "Temp/dt")
+                systemProperty("java.io.tmpdir", testTempDirectory.absolutePath)
+                doFirst { check(testTempDirectory.isDirectory || testTempDirectory.mkdirs()) }
+            }
+        }
+    }
     configureKotlin()
 }
 

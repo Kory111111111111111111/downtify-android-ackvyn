@@ -66,6 +66,11 @@ class NativeCastProxyPlayerTest {
             assertEquals(DeviceInfo.PLAYBACK_TYPE_REMOTE, proxy.deviceInfo.playbackType)
             assertEquals(2, proxy.mediaItemCount)
             assertEquals(0, proxy.currentMediaItemIndex)
+            assertTrue(proxy.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS))
+            assertTrue(proxy.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM))
+            assertTrue(proxy.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE))
+            proxy.playlistMetadata = MediaMetadata.Builder().setTitle("New queue").build()
+            assertEquals("New queue", proxy.playlistMetadata.title.toString())
 
             // Exercise every advertised command handler to guarantee zero IllegalStateExceptions
             proxy.pause()
@@ -87,6 +92,14 @@ class NativeCastProxyPlayerTest {
             proxy.repeatMode = Player.REPEAT_MODE_ALL
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(Player.REPEAT_MODE_ALL, lastRepeat)
+
+            proxy.setRemoteShuffleMode(true)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(proxy.shuffleModeEnabled)
+
+            proxy.shuffleModeEnabled = false
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(proxy.shuffleModeEnabled)
 
             proxy.stop()
             shadowOf(Looper.getMainLooper()).idle()

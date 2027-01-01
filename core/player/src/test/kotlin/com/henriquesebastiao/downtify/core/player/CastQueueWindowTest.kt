@@ -35,7 +35,8 @@ class CastQueueWindowTest {
         assertEquals(250, window.logicalIndex(5))
         assertEquals(252, window.logicalIndex(7))
 
-        val restored = checkNotNull(window.fullSnapshotAt(remoteIndex = 7, positionMs = 99_000L, repeatMode = 2, speed = 1f))
+        val restored =
+            checkNotNull(window.fullSnapshotAt(remoteIndex = 7, positionMs = 99_000L, repeatMode = 2, speed = 1f))
         assertEquals(1_000, restored.items.size)
         assertEquals(252, restored.index)
         assertEquals(99_000L, restored.positionMs)
@@ -76,5 +77,39 @@ class CastQueueWindowTest {
         assertEquals(10, prepend.items.size)
         window.commitRefill(prepend)
         assertEquals(15, window.windowStart)
+    }
+
+    @Test fun `cast order tracks duplicate occurrences by original index and is idempotent`() {
+        val duplicate = SavedPlaybackItem("same", "Song", "Artist")
+        val snapshot = PlaybackSnapshot(
+            items = listOf(duplicate, SavedPlaybackItem("other", "Other", "Artist"), duplicate),
+            index = 2,
+            positionMs = 10L,
+            shuffle = true,
+            shuffleOrder = listOf(2, 0, 1),
+        )
+        val ordered = snapshot.inCastOrder()
+        assertEquals(listOf("same", "same", "other"), ordered.items.map { it.mediaId })
+        assertEquals(0, ordered.index)
+        assertEquals(listOf(0, 1, 2), ordered.shuffleOrder)
+        assertEquals(ordered, ordered.inCastOrder())
+        assertEquals(snapshot.copy(shuffle = false), snapshot.copy(shuffle = false).inCastOrder())
+    }
+
+    @Test fun `local restoration inverts shuffle while edited queues invalidate the original order`() {
+        val original = playlist(5, 2).copy(shuffle = true, shuffleOrder = listOf(3, 1, 2, 4, 0))
+        val canonical = original.inCastOrder()
+        val window = CastQueueWindow()
+        window.rememberLocalOrder(original)
+        window.clear(keepLocalOrder = true)
+        window.attach(canonical, 0, 5)
+        val restored = checkNotNull(window.localSnapshotAt(3, 50L, 0, 1f))
+        assertEquals(original.items, restored.items)
+        assertEquals(4, restored.index)
+        assertEquals(original.shuffleOrder, restored.shuffleOrder)
+        val edited = canonical.copy(items = canonical.items.dropLast(1), index = 1, shuffleOrder = listOf(0, 1, 2, 3))
+        window.rememberLocalOrder(edited)
+        window.attach(edited, 0, 4)
+        assertEquals(edited.items, window.localSnapshotAt(1, 0L, 0, 1f)?.items)
     }
 }

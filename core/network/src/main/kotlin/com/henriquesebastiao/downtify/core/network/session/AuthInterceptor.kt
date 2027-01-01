@@ -19,39 +19,55 @@ class AuthInterceptor @Inject constructor(private val store: SessionStore) : Int
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val session = store.current
-        if (session == null || request.header(AUTHORIZATION) != null || !belongsTo(request.url, session.baseUrl)) {
+        if (session == null || !belongsTo(request.url, session.baseUrl)) {
+            return chain.proceed(request)
+        }
+        val explicitAuthorization = request.header(AUTHORIZATION)
+        if (explicitAuthorization != null && explicitAuthorization != "Bearer ${session.token}") {
             return chain.proceed(request)
         }
         val path = request.url.encodedPath
         val signingIn = SIGN_IN_PATHS.any { path.endsWith(it) }
         val needsWebSession = requiresWebSession(request.method, path)
         val webCookie = if (needsWebSession) store.currentWebSessionCookie else null
-        val useCookieOnly = webCookie != null && needsWebSession
+        val useCookieOnly = explicitAuthorization == null && webCookie != null
 
-        val outbound = request.newBuilder().apply {
-            if (useCookieOnly) {
-                header(COOKIE, "$SESSION_COOKIE_NAME=$webCookie")
-            } else {
-                header(AUTHORIZATION, "Bearer ${session.token}")
-            }
-        }.build()
+        // Cookie auth is attached by the network interceptor separately on each redirect hop.
+        val outbound = if (useCookieOnly) {
+            request
+        } else {
+            request.newBuilder()
+                .header(AUTHORIZATION, "Bearer ${session.token}")
+                .build()
+        }
 
         val response = chain.proceed(outbound)
 
         // Capture `downtify_session` cookie whenever the server issues one (e.g., `/api/auth/login`).
-        if (signingIn) {
+        if (signingIn && belongsTo(response.request.url, session.baseUrl)) {
             extractSessionCookie(response)?.let { store.setWebSessionCookie(it) }
         }
 
-        if (response.code == HTTP_UNAUTHORIZED && !signingIn) {
+        handleUnauthorized(response, session, signingIn, useCookieOnly, request.method, path)
+        return response
+    }
+
+    private fun handleUnauthorized(
+        response: Response,
+        session: Session,
+        signingIn: Boolean,
+        useCookieOnly: Boolean,
+        method: String,
+        path: String,
+    ) {
+        if (response.code == HTTP_UNAUTHORIZED && !signingIn && belongsTo(response.request.url, session.baseUrl)) {
             if (useCookieOnly) {
                 // Only the web session cookie expired: keep the paired device token alive.
                 store.clearWebSessionCookie()
-            } else if (!requiresWebSession(request.method, path)) {
+            } else if (!requiresWebSession(method, path)) {
                 store.onRevoked(session.token)
             }
         }
-        return response
     }
 
     private fun extractSessionCookie(response: Response): String? {
@@ -67,7 +83,7 @@ class AuthInterceptor @Inject constructor(private val store: SessionStore) : Int
         return null
     }
 
-    private fun requiresWebSession(method: String, path: String): Boolean {
+    internal fun requiresWebSession(method: String, path: String): Boolean {
         if (path.contains("/api/podcasts/search") ||
             path.contains("/api/podcasts/subscribe") ||
             path.contains("/api/podcasts/resolve")
@@ -88,7 +104,6 @@ class AuthInterceptor @Inject constructor(private val store: SessionStore) : Int
 
     companion object {
         const val AUTHORIZATION = "Authorization"
-        private const val COOKIE = "Cookie"
         private const val SET_COOKIE = "Set-Cookie"
         private const val SESSION_COOKIE_NAME = "downtify_session"
         private const val HTTP_UNAUTHORIZED = 401

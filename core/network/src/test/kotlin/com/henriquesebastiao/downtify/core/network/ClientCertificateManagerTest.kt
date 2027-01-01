@@ -4,6 +4,7 @@ import com.henriquesebastiao.downtify.core.network.session.ClientCertificateMana
 import com.henriquesebastiao.downtify.core.network.session.ClientCredentials
 import com.henriquesebastiao.downtify.core.network.session.ClientKeyLoader
 import java.security.KeyPairGenerator
+import javax.net.ssl.SSLContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,10 +15,50 @@ import org.junit.Test
 class ClientCertificateManagerTest {
 
     @Test
-    fun `presents the certificate to any valid host before pairing and only to the paired host after`() {
+    fun unpairedCertificateRequiresExplicitHostApproval() {
+        val manager = ClientCertificateManager(
+            aliasProvider = { "selected-cert" },
+            baseUrlProvider = { null },
+            loader = ClientKeyLoader { null },
+        )
+        val context = SSLContext.getDefault()
+        val chosen = context.createSSLEngine("music.example.com", 443)
+        val other = context.createSSLEngine("other.example.com", 443)
+        assertNull(manager.chooseEngineClientAlias(null, null, chosen))
+        manager.allowPairingHost("https://music.example.com")
+        assertEquals("selected-cert", manager.chooseEngineClientAlias(null, null, chosen))
+        assertNull(manager.chooseEngineClientAlias(null, null, other))
+        manager.allowPairingHost(null)
+        assertNull(manager.chooseEngineClientAlias(null, null, chosen))
+        manager.allowPairingHost("http://music.example.com")
+        assertNull(manager.chooseEngineClientAlias(null, null, chosen))
+    }
+
+    @Test
+    fun pairedAndExplicitlyApprovedHostsAreAllowed() {
+        val manager = ClientCertificateManager(
+            aliasProvider = { "selected-cert" },
+            baseUrlProvider = { "https://paired.example.com" },
+            loader = ClientKeyLoader { null },
+        )
+        manager.allowPairingHost("https://other.example.com")
+        val context = SSLContext.getDefault()
+        assertEquals(
+            "selected-cert",
+            manager.chooseEngineClientAlias(null, null, context.createSSLEngine("paired.example.com", 443)),
+        )
+        assertEquals(
+            "selected-cert",
+            manager.chooseEngineClientAlias(null, null, context.createSSLEngine("other.example.com", 443)),
+        )
+        assertNull(manager.chooseEngineClientAlias(null, null, context.createSSLEngine("foreign.example.com", 443)))
+    }
+
+    @Test
+    fun `presents the certificate only to a paired or approved host`() {
         assertFalse(ClientCertificateManager.allowsHost(null, pairedBaseUrl = null))
         assertFalse(ClientCertificateManager.allowsHost("", pairedBaseUrl = null))
-        assertTrue(ClientCertificateManager.allowsHost("music.example.com", pairedBaseUrl = null))
+        assertFalse(ClientCertificateManager.allowsHost("music.example.com", pairedBaseUrl = null))
         assertFalse(ClientCertificateManager.allowsHost(null, pairedBaseUrl = "https://music.example.com"))
         assertFalse(ClientCertificateManager.allowsHost("", pairedBaseUrl = "https://music.example.com"))
         assertTrue(

@@ -17,10 +17,7 @@ import kotlinx.coroutines.flow.first
 
 /** Deezer's global chart (`GET /api/discover/chart`) with simple in-memory caching. */
 @Singleton
-class ChartsRepository @Inject constructor(
-    private val sessions: SessionStore,
-    private val apis: ApiFactory,
-) {
+class ChartsRepository @Inject constructor(private val sessions: SessionStore, private val apis: ApiFactory) {
     private val cached = MutableStateFlow<DiscoverChart?>(null)
     val chart: StateFlow<DiscoverChart?> = cached.asStateFlow()
 

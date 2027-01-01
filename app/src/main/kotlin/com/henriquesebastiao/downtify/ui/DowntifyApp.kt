@@ -14,7 +14,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -83,14 +83,13 @@ import com.henriquesebastiao.downtify.feature.collection.CollectionRoute
 import com.henriquesebastiao.downtify.feature.connect.ConnectRoute
 import com.henriquesebastiao.downtify.feature.discover.DiscoverRoute
 import com.henriquesebastiao.downtify.feature.downloads.DownloadsRoute
-import com.henriquesebastiao.downtify.feature.mixes.MixesRoute as MixesScreenRoute
-import com.henriquesebastiao.downtify.feature.monitor.MonitorRoute
-import com.henriquesebastiao.downtify.feature.stats.StatsRoute as StatsScreenRoute
 import com.henriquesebastiao.downtify.feature.home.HomeRoute
 import com.henriquesebastiao.downtify.feature.library.LibraryNavigation
 import com.henriquesebastiao.downtify.feature.library.LibraryRoute
 import com.henriquesebastiao.downtify.feature.library.LibraryTab
 import com.henriquesebastiao.downtify.feature.library.LibraryTabRequest
+import com.henriquesebastiao.downtify.feature.mixes.MixesRoute as MixesScreenRoute
+import com.henriquesebastiao.downtify.feature.monitor.MonitorRoute
 import com.henriquesebastiao.downtify.feature.player.ExpandingPlayer
 import com.henriquesebastiao.downtify.feature.player.LyricsScreen
 import com.henriquesebastiao.downtify.feature.player.MiniPlayer
@@ -111,6 +110,7 @@ import com.henriquesebastiao.downtify.feature.search.SearchRoute
 import com.henriquesebastiao.downtify.feature.settings.CustomizationRoute
 import com.henriquesebastiao.downtify.feature.settings.SettingsRoute
 import com.henriquesebastiao.downtify.feature.similar.SimilarRoute as SimilarScreenRoute
+import com.henriquesebastiao.downtify.feature.stats.StatsRoute as StatsScreenRoute
 import com.henriquesebastiao.downtify.feature.trash.MoveToTrashHost
 import com.henriquesebastiao.downtify.feature.trash.MoveToTrashViewModel
 import com.henriquesebastiao.downtify.feature.trash.TrashRoute as TrashScreenRoute
@@ -125,9 +125,6 @@ import com.henriquesebastiao.downtify.ui.navigation.ChartsRoute as ChartsDestina
 import com.henriquesebastiao.downtify.ui.navigation.CustomizationRoute as CustomizationDestination
 import com.henriquesebastiao.downtify.ui.navigation.DiscoverRoute as DiscoverDestination
 import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsDestination
-import com.henriquesebastiao.downtify.ui.navigation.MixesRoute as MixesDestination
-import com.henriquesebastiao.downtify.ui.navigation.MonitorRoute as MonitorDestination
-import com.henriquesebastiao.downtify.ui.navigation.StatsRoute as StatsDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FloatingNavBar
@@ -135,6 +132,8 @@ import com.henriquesebastiao.downtify.ui.navigation.HomeRoute as HomeDestination
 import com.henriquesebastiao.downtify.ui.navigation.LibraryRoute as LibraryDestination
 import com.henriquesebastiao.downtify.ui.navigation.LicenseRoute as LicenseDestination
 import com.henriquesebastiao.downtify.ui.navigation.LikedRoute
+import com.henriquesebastiao.downtify.ui.navigation.MixesRoute as MixesDestination
+import com.henriquesebastiao.downtify.ui.navigation.MonitorRoute as MonitorDestination
 import com.henriquesebastiao.downtify.ui.navigation.NavLabel
 import com.henriquesebastiao.downtify.ui.navigation.PlaylistRoute
 import com.henriquesebastiao.downtify.ui.navigation.PodcastsRoute as PodcastsDestination
@@ -143,6 +142,7 @@ import com.henriquesebastiao.downtify.ui.navigation.SearchRoute as SearchDestina
 import com.henriquesebastiao.downtify.ui.navigation.SettingsRoute as SettingsDestination
 import com.henriquesebastiao.downtify.ui.navigation.ShowRoute as ShowDestination
 import com.henriquesebastiao.downtify.ui.navigation.SimilarRoute
+import com.henriquesebastiao.downtify.ui.navigation.StatsRoute as StatsDestination
 import com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination
 import com.henriquesebastiao.downtify.ui.navigation.TrashRoute as TrashDestination
 import kotlin.coroutines.cancellation.CancellationException
@@ -362,16 +362,12 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
         composable<HomeDestination> {
             HomeRoute(
                 onOpenMenu = onOpenMenu,
-                onOpenSettings = { navController.navigate(SettingsDestination) },
                 onOpenRecent = { navController.navigate(routeFor(it)) },
                 onOpenAlbum = toAlbum,
                 onSeeAll = {
                     LibraryTabRequest.pending.value = LibraryTab.Songs
                     navController.navigateTopLevel(TopLevelDestination.Library)
                 },
-                onOpenDiscover = { navController.navigate(DiscoverDestination) },
-                onOpenPodcasts = { navController.navigate(PodcastsDestination) },
-                onOpenSimilar = { navController.navigate(SimilarRoute()) },
             )
         }
         composable<SearchDestination> {
@@ -469,15 +465,15 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
         }
         composable<LicenseDestination> { LicenseRoute(onBack = navController::popBackStack) }
         composable<AlbumRoute> {
-            CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)
+            CollectionRoute(onArtist = toArtist, onAlbum = toAlbum)
         }
         composable<PlaylistRoute> {
-            CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)
+            CollectionRoute(onArtist = toArtist, onAlbum = toAlbum)
         }
         composable<LikedRoute> {
-            CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)
+            CollectionRoute(onArtist = toArtist, onAlbum = toAlbum)
         }
-        composable<ArtistDestination> { ArtistRoute(onBack = navController::popBackStack, onAlbum = toAlbum) }
+        composable<ArtistDestination> { ArtistRoute(onAlbum = toAlbum) }
     }
 }
 

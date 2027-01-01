@@ -195,7 +195,6 @@ private fun GroupedListPreview() {
                                     "System",
                                     { it },
                                     {},
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 )
                             },
                             "System follows your device's light or dark mode.",

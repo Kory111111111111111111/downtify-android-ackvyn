@@ -33,7 +33,12 @@ import org.robolectric.annotation.Config
 class CastPreparationTest {
     private val track = SavedPlaybackItem("track 1", "Song", "Artist")
     private val episode = SavedPlaybackItem(
-        "episode:42", "Episode", "Show", episodeId = 42, showId = 7, episodeFile = "Podcasts/a?#1.mp3",
+        "episode:42",
+        "Episode",
+        "Show",
+        episodeId = 42,
+        showId = 7,
+        episodeFile = "Podcasts/a?#1.mp3",
     )
 
     private fun snapshot(vararg items: SavedPlaybackItem) = PlaybackSnapshot(items.toList(), 0, 123)
@@ -114,7 +119,10 @@ class CastPreparationTest {
 
     @Test fun `unsupported queues are rejected before signing`() = runTest {
         var called = false
-        val preparation = CastPreparation(sign = { called = true; ServerResult.Unreachable })
+        val preparation = CastPreparation(sign = {
+            called = true
+            ServerResult.Unreachable
+        })
         val stream = SavedPlaybackItem("stream:abc", "Stream", "Artist", videoId = "abc")
         assertEquals(CastPreparation.Result.Unsupported, preparation.prepare(snapshot(track, stream)))
         assertEquals(

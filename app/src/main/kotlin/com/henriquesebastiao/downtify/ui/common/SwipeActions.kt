@@ -82,10 +82,12 @@ fun SwipeableTrackRow(
                     lockedDirection = SwipeToDismissBoxValue.Settled
                 }
             }
+
             state.dismissDirection == SwipeToDismissBoxValue.Settled &&
                 state.currentValue == SwipeToDismissBoxValue.Settled -> {
                 lockedDirection = SwipeToDismissBoxValue.Settled
             }
+
             lockedDirection == SwipeToDismissBoxValue.Settled &&
                 state.dismissDirection != SwipeToDismissBoxValue.Settled -> {
                 lockedDirection = state.dismissDirection

@@ -22,6 +22,7 @@ import com.henriquesebastiao.downtify.core.network.dto.LikeRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistFavoriteRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistTracksRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import com.henriquesebastiao.downtify.core.network.session.cacheOwner
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -66,11 +67,13 @@ class LibraryRepository @Inject constructor(
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     val playlists: StateFlow<List<Playlist>> = db.playlists().observeAll()
+        .distinctUntilChanged()
         .map { rows -> rows.map { it.toModel() } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Liked track ids, most recently liked first. */
     val likedIds: StateFlow<List<String>> = db.likes().observeIds()
+        .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
@@ -80,8 +83,7 @@ class LibraryRepository @Inject constructor(
 
     private val lyricsCache = LruCache<String, Lyrics>(LYRICS_CACHE_SIZE)
     private val syncLock = Mutex()
-
-    private fun api(): DowntifyApi? = sessions.current?.let { apis.create(it.baseUrl) }
+    private val likesLock = Mutex()
 
     /**
      * Pulls the library feed, then playlists and likes. [refresh] asks the server
@@ -97,8 +99,8 @@ class LibraryRepository @Inject constructor(
         return try {
             val outcome = LibrarySyncer(store, remoteFor(api)).sync(session.serverId, refresh)
             if (outcome != SyncOutcome.Unchanged) Log.i(TAG, "Library sync: $outcome")
-            refreshPlaylists(api)
-            refreshLikes(api)
+            refreshPlaylists(api, session.cacheOwner)
+            refreshLikes(api, session.cacheOwner)
             successful.value += 1
             status.value = SyncStatus.Idle
             true
@@ -109,15 +111,21 @@ class LibraryRepository @Inject constructor(
             Log.w(TAG, "Library sync failed", e)
             status.value = SyncStatus.Failed(offline = false)
             false
-        } catch (e: Exception) {
+        } catch (e: java.io.IOException) {
             Log.w(TAG, "Library sync failed", e)
             status.value = SyncStatus.Failed(offline = true)
+            false
+        } catch (e: Exception) {
+            Log.w(TAG, "Library sync failed", e)
+            status.value = SyncStatus.Failed(offline = false)
             false
         }
     }
 
     suspend fun refreshLikes() {
-        api()?.let { runCatching { refreshLikes(it) }.onFailure { if (it is CancellationException) throw it } }
+        val session = sessions.current ?: return
+        runCatching { refreshLikes(apis.create(session.baseUrl), session.cacheOwner) }
+            .onFailure { if (it is CancellationException) throw it }
     }
 
     suspend fun setPlaylistFavorite(name: String, favorite: Boolean): Boolean {
@@ -129,7 +137,7 @@ class LibraryRepository @Inject constructor(
             val response = api.setPlaylistFavorite(PlaylistFavoriteRequest(name, favorite))
             if (sessions.current != session) return false
             db.playlists().setFavorite(name, response.favorite)
-            runCatching { refreshPlaylists(api) }
+            runCatching { refreshPlaylists(api, session.cacheOwner) }
             true
         } catch (error: CancellationException) {
             throw error
@@ -155,7 +163,7 @@ class LibraryRepository @Inject constructor(
                 api.createPlaylist(CreatePlaylistRequest(name))
             }
             api.editPlaylistTracks(PlaylistTracksRequest(name = name, add = listOf(trackId)))
-            runCatching { refreshPlaylists(api) }
+            runCatching { refreshPlaylists(api, session.cacheOwner) }
             Result.success(true)
         } catch (error: CancellationException) {
             throw error
@@ -166,19 +174,30 @@ class LibraryRepository @Inject constructor(
     }
 
     /** Likes or unlikes [trackId] here at once, then on the server; undone if the server says no. */
-    suspend fun setLiked(trackId: String, liked: Boolean): Boolean {
+    suspend fun setLiked(trackId: String, liked: Boolean): Boolean = likesLock.withLock {
+        val session = sessions.current ?: return@withLock false
         val likes = db.likes()
+        val previous = likes.byId(trackId)
         if (liked) likes.upsert(listOf(LikeEntity(trackId, (likes.minPosition() ?: 0) - 1))) else likes.delete(trackId)
-        val api = api() ?: return false
-        return try {
-            api.setLike(LikeRequest(trackId, liked))
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not change the like of $trackId", e)
-            runCatching { refreshLikes(api) }
+        try {
+            apis.create(session.baseUrl).setLike(LikeRequest(trackId, liked))
+            sessions.current?.cacheOwner == session.cacheOwner
+        } catch (error: CancellationException) {
+            restoreLike(session.cacheOwner, trackId, previous)
+            throw error
+        } catch (error: Exception) {
+            restoreLike(session.cacheOwner, trackId, previous)
+            Log.w(TAG, "Could not change the like of $trackId", error)
             false
+        }
+    }
+
+    private suspend fun restoreLike(owner: String, trackId: String, previous: LikeEntity?) {
+        // Restore the actual prior value, not the inverse of an assumed toggle.
+        withContext(kotlinx.coroutines.NonCancellable) {
+            if (sessions.current?.cacheOwner == owner) {
+                if (previous == null) db.likes().delete(trackId) else db.likes().upsert(listOf(previous))
+            }
         }
     }
 
@@ -187,10 +206,12 @@ class LibraryRepository @Inject constructor(
      * there are none or the server can't be reached.
      */
     suspend fun lyrics(trackId: String): Lyrics {
-        lyricsCache[trackId]?.let { return it }
-        val api = api() ?: return Lyrics.Empty
+        val session = sessions.current ?: return Lyrics.Empty
+        val key = "${session.cacheOwner}:$trackId"
+        lyricsCache[key]?.let { return it }
+        val api = apis.create(session.baseUrl)
         return try {
-            withContext(Dispatchers.Default) { api.lyrics(trackId).toModel() }.also { lyricsCache.put(trackId, it) }
+            withContext(Dispatchers.Default) { api.lyrics(trackId).toModel() }.also { lyricsCache.put(key, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -216,32 +237,37 @@ class LibraryRepository @Inject constructor(
     /** Puts [trackId]'s lyrics back on their LRC's times. */
     suspend fun resetLyricsOffset(trackId: String) = db.lyricsOffsets().delete(trackId)
 
-    private suspend fun refreshPlaylists(api: DowntifyApi) {
-        val remote = api.playlists()
-        db.withTransaction {
-            db.playlists().deleteAll()
-            db.playlists().upsert(
-                remote.mapIndexed { index, p ->
-                    PlaylistEntity(
-                        p.name,
-                        p.liked,
-                        p.cover,
-                        index,
-                        p.trackIds,
-                        p.favorite == true,
-                        p.displayName,
-                        p.favorite != null,
-                    )
-                },
+    private suspend fun refreshPlaylists(api: DowntifyApi, owner: String) {
+        val remote = api.playlists().mapIndexed { index, p ->
+            PlaylistEntity(
+                p.name,
+                p.liked,
+                p.cover,
+                index,
+                p.trackIds,
+                p.favorite == true,
+                p.displayName,
+                p.favorite != null,
             )
+        }
+        if (sessions.current?.cacheOwner != owner) return
+        db.withTransaction {
+            if (db.playlists().all() != remote) {
+                db.playlists().deleteAll()
+                db.playlists().upsert(remote)
+            }
         }
     }
 
-    private suspend fun refreshLikes(api: DowntifyApi) {
-        val ids = api.likes().trackIds
+    private suspend fun refreshLikes(api: DowntifyApi, owner: String) = likesLock.withLock {
+        if (sessions.current?.cacheOwner != owner) return@withLock
+        val remote = api.likes().trackIds.mapIndexed { index, id -> LikeEntity(id, index) }
+        if (sessions.current?.cacheOwner != owner) return@withLock
         db.withTransaction {
-            db.likes().deleteAll()
-            db.likes().upsert(ids.mapIndexed { index, id -> LikeEntity(id, index) })
+            if (db.likes().all() != remote) {
+                db.likes().deleteAll()
+                db.likes().upsert(remote)
+            }
         }
     }
 

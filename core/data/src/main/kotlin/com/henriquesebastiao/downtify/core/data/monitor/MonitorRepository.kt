@@ -13,10 +13,7 @@ import javax.inject.Singleton
 
 /** Playlist, artist, and podcast watches (`/api/monitor/...`). */
 @Singleton
-class MonitorRepository @Inject constructor(
-    private val sessions: SessionStore,
-    private val apis: ApiFactory,
-) {
+class MonitorRepository @Inject constructor(private val sessions: SessionStore, private val apis: ApiFactory) {
     suspend fun watches(): ServerResult<List<MonitorWatchItem>> = callDowntifyApi(sessions, apis) { api ->
         val watches = api.monitorWatches().map { it.toModel() }
         val progressById = runCatching {
@@ -39,7 +36,10 @@ class MonitorRepository @Inject constructor(
 
     suspend fun setInterval(id: Int, intervalMinutes: Int): ServerResult<MonitorWatch> =
         callDowntifyApi(sessions, apis) { api ->
-            api.updateMonitorWatch(id, MonitorPatchRequest(intervalMinutes = intervalMinutes.coerceAtLeast(1))).toModel()
+            api.updateMonitorWatch(
+                id,
+                MonitorPatchRequest(intervalMinutes = intervalMinutes.coerceAtLeast(1)),
+            ).toModel()
         }
 
     suspend fun checkNow(id: Int): ServerResult<Int> = callDowntifyApi(sessions, apis) { api ->

@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.henriquesebastiao.downtify"
-        versionCode = 24
-        versionName = "0.5.5"
+        versionCode = 25
+        versionName = "0.5.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -73,10 +73,8 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.work.runtime)
-    implementation(libs.androidx.palette)
     implementation(libs.compose.material3.navigation.suite)
     implementation(libs.media3.cast)
-    implementation(libs.media3.ui.compose.material3)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.camera.camera2)
@@ -84,7 +82,6 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.camera.mlkit.vision)
     implementation(libs.mlkit.barcode)
-    implementation(libs.kotlinx.coroutines.guava)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -86,7 +86,11 @@ fun WebSessionLoginDialog(
                                     if (showPassword) DowntifyIcons.VisibilityOff else DowntifyIcons.Visibility,
                                 ),
                                 contentDescription = stringResource(
-                                    if (showPassword) R.string.sign_in_hide_password else R.string.sign_in_show_password,
+                                    if (showPassword) {
+                                        R.string.sign_in_hide_password
+                                    } else {
+                                        R.string.sign_in_show_password
+                                    },
                                 ),
                             )
                         }

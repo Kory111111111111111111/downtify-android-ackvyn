@@ -4,10 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,11 +35,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
@@ -299,6 +299,7 @@ private fun resolveSwipeSpec(
     val scheme = MaterialTheme.colorScheme
     return when (action) {
         TrackSwipeAction.None -> null
+
         TrackSwipeAction.AddToQueue -> actions.onAddToQueue?.let { add ->
             SwipeSpec(
                 icon = DowntifyIcons.AddToQueue,
@@ -308,6 +309,7 @@ private fun resolveSwipeSpec(
                 onSwiped = { add(track) },
             )
         }
+
         TrackSwipeAction.ToggleLike -> actions.onToggleLike?.let { toggle ->
             SwipeSpec(
                 icon = if (isLiked) DowntifyIcons.Favorite else DowntifyIcons.FavoriteFilled,
@@ -317,6 +319,7 @@ private fun resolveSwipeSpec(
                 onSwiped = { toggle(track) },
             )
         }
+
         TrackSwipeAction.FindSimilar -> if (track.displayArtist.isNotBlank() && track.displayTitle.isNotBlank()) {
             actions.onFindSimilar?.let { find ->
                 SwipeSpec(
@@ -330,6 +333,7 @@ private fun resolveSwipeSpec(
         } else {
             null
         }
+
         TrackSwipeAction.GoToArtist -> if (track.artistId.isNotEmpty()) {
             actions.onGoToArtist?.let { go ->
                 SwipeSpec(
@@ -343,6 +347,7 @@ private fun resolveSwipeSpec(
         } else {
             null
         }
+
         TrackSwipeAction.GoToAlbum -> if (track.albumId.isNotEmpty()) {
             actions.onGoToAlbum?.let { go ->
                 SwipeSpec(

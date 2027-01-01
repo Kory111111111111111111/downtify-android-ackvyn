@@ -14,17 +14,9 @@ internal class CastQueueWindow(
     private val refillThreshold: Int = DEFAULT_REFILL_THRESHOLD,
     private val batchSize: Int = DEFAULT_BATCH_SIZE,
 ) {
-    data class WindowSlice(
-        val startIndex: Int,
-        val endIndexExclusive: Int,
-        val snapshot: PlaybackSnapshot,
-    )
+    data class WindowSlice(val startIndex: Int, val endIndexExclusive: Int, val snapshot: PlaybackSnapshot)
 
-    data class RefillBatch(
-        val prepend: Boolean,
-        val startIndex: Int,
-        val items: List<SavedPlaybackItem>,
-    )
+    data class RefillBatch(val prepend: Boolean, val startIndex: Int, val items: List<SavedPlaybackItem>)
 
     var fullSnapshot: PlaybackSnapshot? = null
         private set
@@ -33,11 +25,28 @@ internal class CastQueueWindow(
     var windowEndExclusive: Int = 0
         private set
 
-    fun clear() {
+    private var localOrder: PlaybackSnapshot? = null
+
+    fun clear(keepLocalOrder: Boolean = false) {
+        if (!keepLocalOrder) localOrder = null
         fullSnapshot = null
         windowStart = 0
         windowEndExclusive = 0
     }
+
+    /** Retain the phone's playlist order while the receiver uses its materialized shuffle order. */
+    fun rememberLocalOrder(snapshot: PlaybackSnapshot) {
+        if (localOrder?.inCastOrder()?.items != snapshot.inCastOrder().items) localOrder = snapshot
+    }
+
+    fun forLocal(snapshot: PlaybackSnapshot): PlaybackSnapshot {
+        val original = localOrder?.takeIf { it.inCastOrder().items == snapshot.items } ?: return snapshot
+        val index = if (original.shuffle) original.shuffleOrder[snapshot.index] else snapshot.index
+        return snapshot.copy(items = original.items, index = index, shuffleOrder = original.shuffleOrder)
+    }
+
+    fun localSnapshotAt(remoteIndex: Int, positionMs: Long, repeatMode: Int, speed: Float): PlaybackSnapshot? =
+        fullSnapshotAt(remoteIndex, positionMs, repeatMode, speed)?.let(::forLocal)
 
     /** Compute the initial receiver window centered around [snapshot.index] without mutating state. */
     fun sliceFor(snapshot: PlaybackSnapshot): WindowSlice {
@@ -118,12 +127,7 @@ internal class CastQueueWindow(
     }
 
     /** Rebuild the full logical [PlaybackSnapshot] positioned at the receiver's live playback state. */
-    fun fullSnapshotAt(
-        remoteIndex: Int,
-        positionMs: Long,
-        repeatMode: Int,
-        speed: Float,
-    ): PlaybackSnapshot? {
+    fun fullSnapshotAt(remoteIndex: Int, positionMs: Long, repeatMode: Int, speed: Float): PlaybackSnapshot? {
         val full = fullSnapshot ?: return null
         val mapped = logicalIndex(remoteIndex) ?: full.index.coerceIn(0, full.items.lastIndex)
         return full.copy(

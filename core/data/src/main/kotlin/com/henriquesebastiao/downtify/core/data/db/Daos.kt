@@ -49,6 +49,9 @@ data class TrackFileId(val id: String, val file: String)
 @Dao
 interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY position")
+    suspend fun all(): List<PlaylistEntity>
+
+    @Query("SELECT * FROM playlists ORDER BY position")
     fun observeAll(): Flow<List<PlaylistEntity>>
 
     @Upsert
@@ -63,6 +66,12 @@ interface PlaylistDao {
 
 @Dao
 interface LikeDao {
+    @Query("SELECT * FROM likes WHERE trackId = :trackId")
+    suspend fun byId(trackId: String): LikeEntity?
+
+    @Query("SELECT * FROM likes ORDER BY position")
+    suspend fun all(): List<LikeEntity>
+
     @Query("SELECT trackId FROM likes ORDER BY position")
     fun observeIds(): Flow<List<String>>
 
@@ -116,6 +125,9 @@ interface RecentContextDao {
 interface PendingListenDao {
     @Upsert
     suspend fun insert(entity: PendingListenEntity)
+
+    @Query("SELECT * FROM pending_listens WHERE owner = :owner ORDER BY createdAt LIMIT :limit")
+    suspend fun oldestForOwner(owner: String, limit: Int): List<PendingListenEntity>
 
     @Query("SELECT * FROM pending_listens ORDER BY createdAt LIMIT :limit")
     suspend fun oldest(limit: Int): List<PendingListenEntity>

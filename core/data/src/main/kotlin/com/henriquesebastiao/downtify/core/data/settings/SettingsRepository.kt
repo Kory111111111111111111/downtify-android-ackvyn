@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+// One cohesive preferences API; each setting has a deliberately explicit setter.
+@Suppress("TooManyFunctions")
 @Singleton
 class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
     val settings: Flow<UserSettings> = store.data.map { prefs ->

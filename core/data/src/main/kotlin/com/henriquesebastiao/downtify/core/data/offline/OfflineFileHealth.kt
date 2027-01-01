@@ -6,7 +6,10 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
-/** Rejects missing, truncated and zero-filled encoded audio without decoding it. */
+/**
+ * Cheap availability check: expected length plus a readable, non-zero prefix.
+ * This does not validate the codec or detect arbitrary corruption beyond the prefix.
+ */
 internal class OfflineFileHealth {
     private data class Checked(val length: Long, val modified: Long, val usable: Boolean)
     private val checked = ConcurrentHashMap<String, Checked>()

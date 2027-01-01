@@ -9,6 +9,7 @@ import com.henriquesebastiao.downtify.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +27,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 
 data class ReleaseInfo(
@@ -60,14 +63,16 @@ sealed interface ReleaseHistoryState {
  * so Downtify server auth tokens are never sent to GitHub.
  */
 @Singleton
-class AppUpdateManager @Inject constructor(
-    @ApplicationContext private val context: Context,
-) {
+class AppUpdateManager @Inject constructor(@ApplicationContext private val context: Context) {
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(DOWNLOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
+        .addNetworkInterceptor { chain ->
+            if (!isAllowedUpdateUrl(chain.request().url)) throw IOException("Untrusted update URL")
+            chain.proceed(chain.request())
+        }
         .build()
 
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -98,9 +103,7 @@ class AppUpdateManager @Inject constructor(
             val release = withContext(Dispatchers.IO) { fetchLatestRelease(endpointUrl) }
             val result = if (release != null && AppVersion.isNewer(release.tagName, currentVersion)) {
                 val cached = cachedApkFor(release.version)
-                if (cached.exists() && cached.length() > 0 &&
-                    (release.apkSizeBytes <= 0 || cached.length() == release.apkSizeBytes)
-                ) {
+                if (withContext(Dispatchers.IO) { isCachedUpdateReady(cached, release) }) {
                     UpdateState.ReadyToInstall(release, cached)
                 } else {
                     UpdateState.Available(release)
@@ -131,47 +134,7 @@ class AppUpdateManager @Inject constructor(
         }
         _state.value = UpdateState.Downloading(release, 0f)
         return try {
-            val target = withContext(Dispatchers.IO) {
-                val dir = updatesDir()
-                dir.listFiles()?.forEach { it.delete() }
-                val dest = File(dir, "downtify-${release.version}.apk")
-                val temp = File(dir, "downtify-${release.version}.apk.part")
-
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", USER_AGENT)
-                    .build()
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw IOException("HTTP ${response.code}")
-                    }
-                    val body = response.body
-                    val total = body.contentLength().takeIf { it > 0 } ?: release.apkSizeBytes
-                    var downloaded = 0L
-                    var lastEmitted = -1f
-                    body.byteStream().use { input ->
-                        temp.outputStream().use { output ->
-                            val buffer = ByteArray(BUFFER_SIZE)
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                output.write(buffer, 0, read)
-                                downloaded += read
-                                val progress = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else -1f
-                                if (progress < 0f || progress - lastEmitted >= PROGRESS_STEP || progress >= 1f) {
-                                    lastEmitted = progress
-                                    _state.value = UpdateState.Downloading(release, progress)
-                                }
-                            }
-                        }
-                    }
-                }
-                if (!temp.renameTo(dest)) {
-                    temp.copyTo(dest, overwrite = true)
-                    temp.delete()
-                }
-                dest
-            }
+            val target = withContext(Dispatchers.IO) { downloadIntoCache(release, url) }
             val ready = UpdateState.ReadyToInstall(release, target)
             _state.value = ready
             ready
@@ -184,6 +147,60 @@ class AppUpdateManager @Inject constructor(
         }
     }
 
+    private fun isCachedUpdateReady(file: File, release: ReleaseInfo): Boolean {
+        if (!file.isFile) return false
+        if (release.apkSizeBytes > 0 && file.length() != release.apkSizeBytes) return false
+        return runCatching { validateUpdateApk(context, file) }.isSuccess
+    }
+
+    private fun downloadIntoCache(release: ReleaseInfo, url: String): File {
+        if (!isReleaseAssetUrl(url.toHttpUrlOrNull())) throw IOException("Untrusted update URL")
+        val dest = cachedApkFor(release.version)
+        val dir = updatesDir()
+        dir.listFiles()?.forEach { it.delete() }
+        val temp = File(dir, "${dest.name}.part")
+        try {
+            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                val body = response.body
+                val total = body.contentLength().takeIf { it > 0 } ?: release.apkSizeBytes
+                body.byteStream().use { copyDownload(it, temp, total, release) }
+            }
+            validateDownloadedApk(temp, release)
+            if (!temp.renameTo(dest)) temp.copyTo(dest, overwrite = true)
+            return dest
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun validateDownloadedApk(file: File, release: ReleaseInfo) {
+        if (release.apkSizeBytes > 0 && file.length() != release.apkSizeBytes) {
+            throw IOException("Incomplete update download")
+        }
+        validateUpdateApk(context, file)
+    }
+
+    private fun copyDownload(input: InputStream, temp: File, total: Long, release: ReleaseInfo) {
+        var downloaded = 0L
+        var lastEmitted = -1f
+        temp.outputStream().use { output ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                output.write(buffer, 0, read)
+                downloaded += read
+                val progress = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else -1f
+                if (progress < 0f || progress - lastEmitted >= PROGRESS_STEP || progress >= 1f) {
+                    lastEmitted = progress
+                    _state.value = UpdateState.Downloading(release, progress)
+                }
+            }
+        }
+    }
+
     fun canRequestPackageInstalls(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     fun openUnknownSourcesSettingsIntent(): Intent =
@@ -191,6 +208,10 @@ class AppUpdateManager @Inject constructor(
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun buildInstallIntent(apkFile: File): Intent {
+        if (apkFile.canonicalFile.parentFile != updatesDir().canonicalFile) {
+            throw IOException("Update is outside the update cache")
+        }
+        validateUpdateApk(context, apkFile)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
         return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, APK_MIME_TYPE)
@@ -239,7 +260,10 @@ class AppUpdateManager @Inject constructor(
 
     private fun updatesDir(): File = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
 
-    private fun cachedApkFor(version: String): File = File(updatesDir(), "downtify-$version.apk")
+    private fun cachedApkFor(version: String): File {
+        if (!version.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*"))) throw IOException("Invalid release version")
+        return File(updatesDir(), "downtify-$version.apk")
+    }
 
     companion object {
         const val LATEST_RELEASE_URL =
@@ -256,6 +280,28 @@ class AppUpdateManager @Inject constructor(
         private const val BUFFER_SIZE = 16 * 1024
         private const val PROGRESS_STEP = 0.02f
         private const val HTTP_NOT_FOUND = 404
+        private const val RELEASE_REPO = "Kory111111111111111111/downtify-android-ackvyn"
+
+        private fun isSafeHttps(url: HttpUrl): Boolean = url.isHttps && url.port == 443 &&
+            listOf(url.username, url.password).all { it.isEmpty() }
+
+        internal fun isReleaseAssetUrl(url: HttpUrl?): Boolean {
+            if (url == null || !isSafeHttps(url)) return false
+            return url.host == "github.com" && url.encodedPath.startsWith("/$RELEASE_REPO/releases/download/")
+        }
+
+        internal fun isAllowedUpdateUrl(url: HttpUrl): Boolean {
+            if (!isSafeHttps(url)) return false
+            return when (url.host) {
+                "github.com" -> isReleaseAssetUrl(url)
+                "api.github.com" -> url.encodedPath in setOf(
+                    "/repos/$RELEASE_REPO/releases", "/repos/$RELEASE_REPO/releases/latest",
+                )
+                "release-assets.githubusercontent.com", "objects.githubusercontent.com" ->
+                    url.encodedPath.startsWith("/github-production-release-asset/")
+                else -> false
+            }
+        }
 
         internal fun parseReleaseJson(raw: String): ReleaseInfo? =
             parseReleaseObject(Json.parseToJsonElement(raw).jsonObject)

@@ -31,13 +31,13 @@ class WidgetPlaybackTrackerTest {
     @Test fun `all responsive launcher layouts inflate with expected empty state and views`() {
         val context = RuntimeEnvironment.getApplication()
         for (
-            layout in listOf(
-                R.layout.widget_compact,
-                R.layout.widget_compact_narrow,
-                R.layout.widget_expanded,
-                R.layout.widget_expanded_short,
-                R.layout.widget_cover,
-            )
+        layout in listOf(
+            R.layout.widget_compact,
+            R.layout.widget_compact_narrow,
+            R.layout.widget_expanded,
+            R.layout.widget_expanded_short,
+            R.layout.widget_cover,
+        )
         ) {
             val view = RemoteViews(context.packageName, layout).apply(context, FrameLayout(context))
             assertEquals("Downtify", view.findViewById<TextView>(R.id.widget_title).text.toString())

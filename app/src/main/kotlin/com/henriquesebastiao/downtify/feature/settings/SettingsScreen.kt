@@ -74,10 +74,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,10 +86,10 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.settings.AppIcon
-import com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle
-import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.data.settings.CastEngine
+import com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
+import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
 import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
@@ -374,7 +374,8 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                     listOf(
                         GroupedRow(
                             title = stringResource(R.string.settings_client_certificate),
-                            summary = state.clientCertificate ?: stringResource(R.string.settings_client_certificate_none),
+                            summary =
+                                state.clientCertificate ?: stringResource(R.string.settings_client_certificate_none),
                             summaryValues = listOfNotNull(state.clientCertificate),
                             icon = DowntifyIcons.Terms,
                             action = RowAction.Click({
@@ -663,7 +664,6 @@ private fun playbackRows(
                             )
                         },
                         onSelect = actions.onNormalizationLevel,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     )
                 },
             )
@@ -1019,13 +1019,6 @@ internal fun <T> ChoiceDialog(
 }
 
 @Composable
-private fun qualitySummary(quality: StreamQuality): String = if (quality.isOriginal) {
-    stringResource(R.string.settings_quality_original)
-} else {
-    stringResource(R.string.settings_quality_transcoded, quality.format.displayName, quality.bitrate)
-}
-
-@Composable
 private fun qualityLabel(quality: StreamQuality): String = if (quality.isOriginal) {
     stringResource(R.string.settings_quality_original)
 } else {
@@ -1081,7 +1074,7 @@ private fun updateRows(
     openDialog: (SettingsDialog) -> Unit,
 ): List<GroupedRow> {
     val update = state.updateState
-    val (title, summary, values, icon, onClick) = when (update) {
+    val spec = when (update) {
         UpdateState.Idle -> UpdateRowSpec(
             title = stringResource(R.string.settings_update_check),
             summary = stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
@@ -1089,6 +1082,7 @@ private fun updateRows(
             icon = DowntifyIcons.Refresh,
             onClick = actions.onCheckForUpdates,
         )
+
         UpdateState.Checking -> UpdateRowSpec(
             title = stringResource(R.string.settings_update_check),
             summary = stringResource(R.string.settings_update_checking),
@@ -1096,6 +1090,7 @@ private fun updateRows(
             icon = DowntifyIcons.Refresh,
             onClick = {},
         )
+
         is UpdateState.UpToDate -> UpdateRowSpec(
             title = stringResource(R.string.settings_update_up_to_date),
             summary = stringResource(R.string.settings_app_version, update.currentVersion),
@@ -1103,6 +1098,7 @@ private fun updateRows(
             icon = DowntifyIcons.CheckCircle,
             onClick = actions.onCheckForUpdates,
         )
+
         is UpdateState.Available -> UpdateRowSpec(
             title = stringResource(R.string.settings_update_available, update.release.version),
             summary = stringResource(R.string.settings_update_available_summary),
@@ -1110,6 +1106,7 @@ private fun updateRows(
             icon = DowntifyIcons.Downloads,
             onClick = { openDialog(SettingsDialog.UpdateAvailable) },
         )
+
         is UpdateState.Downloading -> {
             val pct = if (update.progress >= 0f) "${(update.progress * 100).roundToInt()}%" else ""
             UpdateRowSpec(
@@ -1120,6 +1117,7 @@ private fun updateRows(
                 onClick = {},
             )
         }
+
         is UpdateState.ReadyToInstall -> UpdateRowSpec(
             title = stringResource(R.string.settings_update_install, update.release.version),
             summary = stringResource(R.string.settings_update_ready_summary),
@@ -1127,6 +1125,7 @@ private fun updateRows(
             icon = DowntifyIcons.DownloadsFilled,
             onClick = { actions.onInstallUpdate(update.apkFile) },
         )
+
         is UpdateState.Error -> UpdateRowSpec(
             title = stringResource(R.string.settings_update_check),
             summary = stringResource(R.string.settings_update_error),
@@ -1138,12 +1137,12 @@ private fun updateRows(
 
     return listOf(
         GroupedRow(
-            title = title,
-            summary = summary,
-            summaryValues = values,
-            icon = icon,
+            title = spec.title,
+            summary = spec.summary,
+            summaryValues = spec.values,
+            icon = spec.icon,
             enabled = update !is UpdateState.Checking && update !is UpdateState.Downloading,
-            action = RowAction.Click(onClick),
+            action = RowAction.Click(spec.onClick),
         ),
         GroupedRow(
             title = stringResource(R.string.settings_update_auto),
@@ -1172,11 +1171,7 @@ private data class UpdateRowSpec(
 )
 
 @Composable
-private fun UpdateAvailableDialog(
-    release: ReleaseInfo,
-    onDownload: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun UpdateAvailableDialog(release: ReleaseInfo, onDownload: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -1222,11 +1217,7 @@ private fun UpdateAvailableDialog(
 }
 
 @Composable
-private fun VersionHistoryDialog(
-    history: ReleaseHistoryState,
-    onRetry: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun VersionHistoryDialog(history: ReleaseHistoryState, onRetry: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -1332,44 +1323,46 @@ private fun SettingsPreview() {
 }
 
 /** Lightweight, dependency-free Markdown renderer for GitHub Release patch notes. */
-private fun renderMarkdownNotes(
-    raw: String,
-    codeBackground: Color,
-    headingColor: Color,
-): AnnotatedString = buildAnnotatedString {
-    val lines = raw.replace("\r\n", "\n").trimEnd().split('\n')
-    lines.forEachIndexed { index, rawLine ->
-        val trimmed = rawLine.trimStart()
-        val indentLevel = (rawLine.length - trimmed.length) / 2
-        when {
-            trimmed == "---" || trimmed == "***" -> {
-                append("──────────")
-            }
-            trimmed.startsWith("### ") -> {
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = headingColor)) {
-                    appendInlineMarkdown(trimmed.removePrefix("### ").trim(), codeBackground)
+private fun renderMarkdownNotes(raw: String, codeBackground: Color, headingColor: Color): AnnotatedString =
+    buildAnnotatedString {
+        val lines = raw.replace("\r\n", "\n").trimEnd().split('\n')
+        lines.forEachIndexed { index, rawLine ->
+            val trimmed = rawLine.trimStart()
+            val indentLevel = (rawLine.length - trimmed.length) / 2
+            when {
+                trimmed == "---" || trimmed == "***" -> {
+                    append("──────────")
                 }
-            }
-            trimmed.startsWith("## ") -> {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = headingColor)) {
-                    appendInlineMarkdown(trimmed.removePrefix("## ").trim(), codeBackground)
+
+                trimmed.startsWith("### ") -> {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = headingColor)) {
+                        appendInlineMarkdown(trimmed.removePrefix("### ").trim(), codeBackground)
+                    }
                 }
-            }
-            trimmed.startsWith("# ") -> {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = headingColor)) {
-                    appendInlineMarkdown(trimmed.removePrefix("# ").trim(), codeBackground)
+
+                trimmed.startsWith("## ") -> {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = headingColor)) {
+                        appendInlineMarkdown(trimmed.removePrefix("## ").trim(), codeBackground)
+                    }
                 }
+
+                trimmed.startsWith("# ") -> {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = headingColor)) {
+                        appendInlineMarkdown(trimmed.removePrefix("# ").trim(), codeBackground)
+                    }
+                }
+
+                trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
+                    val prefix = "  ".repeat(indentLevel.coerceAtMost(3)) + "• "
+                    append(prefix)
+                    appendInlineMarkdown(trimmed.drop(2).trim(), codeBackground)
+                }
+
+                else -> appendInlineMarkdown(rawLine, codeBackground)
             }
-            trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
-                val prefix = "  ".repeat(indentLevel.coerceAtMost(3)) + "• "
-                append(prefix)
-                appendInlineMarkdown(trimmed.drop(2).trim(), codeBackground)
-            }
-            else -> appendInlineMarkdown(rawLine, codeBackground)
+            if (index < lines.lastIndex) append('\n')
         }
-        if (index < lines.lastIndex) append('\n')
     }
-}
 
 private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, codeBackground: Color) {
     var i = 0
@@ -1387,6 +1380,7 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, codeBackg
                     i++
                 }
             }
+
             text[i] == '*' && (i + 1 >= text.length || text[i + 1] != ' ') -> {
                 val end = text.indexOf('*', i + 1)
                 if (end > i + 1) {
@@ -1399,6 +1393,7 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, codeBackg
                     i++
                 }
             }
+
             text[i] == '`' -> {
                 val end = text.indexOf('`', i + 1)
                 if (end > i + 1) {
@@ -1411,22 +1406,28 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, codeBackg
                     i++
                 }
             }
+
             text[i] == '[' -> {
-                val labelEnd = text.indexOf("](", i + 1)
-                val urlEnd = if (labelEnd > i) text.indexOf(')', labelEnd + 2) else -1
-                if (labelEnd > i && urlEnd > labelEnd) {
-                    append(text.substring(i + 1, labelEnd))
-                    i = urlEnd + 1
-                } else {
-                    append(text[i])
-                    i++
-                }
+                i = appendMarkdownLink(text, i)
             }
+
             else -> {
                 append(text[i])
                 i++
             }
         }
+    }
+}
+
+private fun AnnotatedString.Builder.appendMarkdownLink(text: String, start: Int): Int {
+    val labelEnd = text.indexOf("](", start + 1)
+    val urlEnd = if (labelEnd > start) text.indexOf(')', labelEnd + 2) else -1
+    return if (labelEnd > start && urlEnd > labelEnd) {
+        append(text.substring(start + 1, labelEnd))
+        urlEnd + 1
+    } else {
+        append(text[start])
+        start + 1
     }
 }
 

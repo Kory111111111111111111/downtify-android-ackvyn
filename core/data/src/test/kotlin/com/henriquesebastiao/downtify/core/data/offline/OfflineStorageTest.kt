@@ -10,6 +10,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -107,6 +108,16 @@ class OfflineStorageTest {
         val backend = SafOfflineBackend(mockk(), treeDocument)
 
         assertThrows(IOException::class.java) { backend.target(TRACK_PATH).outputStream(false) }
+    }
+
+    @Test
+    fun `SAF unsupported capacity is unknown not internal disk space`() {
+        val resolver = mockk<ContentResolver>()
+        val context = mockk<Context> { every { contentResolver } returns resolver }
+        every { treeDocument.uri } returns Uri.parse("content://provider/tree/music")
+        every { resolver.openFileDescriptor(treeDocument.uri, "r") } throws FileNotFoundException("directory")
+        assertEquals(-1L, SafOfflineBackend(context, treeDocument).freeBytes())
+        verify(exactly = 0) { context.filesDir }
     }
 
     @Test

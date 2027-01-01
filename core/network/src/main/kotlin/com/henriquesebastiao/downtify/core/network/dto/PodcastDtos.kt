@@ -94,9 +94,7 @@ data class PodcastSearchResultDto(
 
 /** Request body for `POST /api/podcasts/resolve`. */
 @Serializable
-data class PodcastResolveRequest(
-    val url: String,
-)
+data class PodcastResolveRequest(val url: String)
 
 /** Response body from `POST /api/podcasts/resolve`. */
 @Serializable
@@ -123,7 +121,4 @@ data class PodcastSubscribeRequest(
 
 /** Request body for `POST /api/auth/login`. */
 @Serializable
-data class WebLoginRequest(
-    val username: String,
-    val password: String,
-)
+data class WebLoginRequest(val username: String, val password: String)

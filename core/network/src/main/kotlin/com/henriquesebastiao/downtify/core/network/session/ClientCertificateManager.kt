@@ -35,8 +35,8 @@ internal fun interface ClientKeyLoader {
  * Presents the user-chosen client certificate from Android's [KeyChain] when a reverse proxy
  * (such as Cloudflare Access mTLS, Caddy or nginx) requests one during the TLS handshake.
  *
- * Once paired, the certificate is only offered to the paired server's host so third-party
- * CDNs (cover images, preview clips) never see it.
+ * The certificate is only offered to the paired server or an explicitly approved sign-in
+ * host, so discovery probes and third-party CDNs never see it.
  */
 @Singleton
 class ClientCertificateManager internal constructor(
@@ -68,6 +68,15 @@ class ClientCertificateManager internal constructor(
 
     @Volatile
     private var sessionContext: SSLSessionContext? = null
+
+    @Volatile
+    private var pairingBaseUrl: String? = null
+
+    /** Approve only the address the user explicitly chose to connect to; null ends that approval. */
+    fun allowPairingHost(baseUrl: String?) {
+        pairingBaseUrl = baseUrl?.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString()
+        clearCache()
+    }
 
     override fun chooseClientAlias(
         keyType: Array<out String>?,
@@ -129,7 +138,8 @@ class ClientCertificateManager internal constructor(
 
     private fun selectAlias(peerHost: String?): String? {
         val alias = aliasProvider()?.takeIf { it.isNotBlank() } ?: return null
-        if (!allowsHost(peerHost, baseUrlProvider())) return null
+        val pairedBaseUrl = baseUrlProvider()
+        if (!allowsHost(peerHost, pairedBaseUrl) && !allowsHost(peerHost, pairingBaseUrl)) return null
         return alias
     }
 
@@ -161,21 +171,13 @@ class ClientCertificateManager internal constructor(
 
         /**
          * Whether [peerHost] may receive the client certificate when paired with [pairedBaseUrl].
-         * Before pairing ([pairedBaseUrl] is null or blank), any valid host being probed or paired with may receive
-         * it; once paired, only the paired server's host may.
+         * With no paired or explicitly approved sign-in URL, no host may receive it.
          */
         fun allowsHost(peerHost: String?, pairedBaseUrl: String?): Boolean {
             if (peerHost.isNullOrBlank()) return false
             val peerClean = cleanHost(peerHost) ?: return false
-            if (pairedBaseUrl.isNullOrBlank()) return true
-
-            val pairedHost = pairedBaseUrl.toHttpUrlOrNull()?.host
-                ?: pairedBaseUrl.trim()
-                    .removePrefix("https://")
-                    .removePrefix("http://")
-                    .substringBefore('/')
-                    .takeIf { it.isNotBlank() }
-                ?: return false
+            val pairedUrl = pairedBaseUrl?.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return false
+            val pairedHost = pairedUrl.host
 
             val pairedClean = cleanHost(pairedHost) ?: return false
             return peerClean.equals(pairedClean, ignoreCase = true)

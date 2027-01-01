@@ -36,6 +36,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -117,7 +119,10 @@ class OfflineRepository @Inject constructor(
         db.playlists().observeAll(),
         db.likes().observeIds(),
         dao.observeCollections(),
-        combine(dao.observeFiles(), settings.settings) { files, s -> files to s },
+        combine(
+            dao.observeFiles().distinctUntilChanged(),
+            settings.settings.map { it.offlineLimitBytes to it.downloadWifiOnly }.distinctUntilChanged(),
+        ) { files, s -> files to s },
     ) { snapshot, playlists, liked, collections, (files, s) ->
         buildState(
             snapshot = snapshot,
@@ -125,8 +130,8 @@ class OfflineRepository @Inject constructor(
             liked = liked,
             collections = collections.mapNotNull { it.toModel() },
             files = files.associate { it.trackId to it.toModel() },
-            limitBytes = s.offlineLimitBytes,
-            wifiOnly = s.downloadWifiOnly,
+            limitBytes = s.first,
+            wifiOnly = s.second,
         )
     }
         .flowOn(Dispatchers.Default)
@@ -152,35 +157,50 @@ class OfflineRepository @Inject constructor(
         }
         .distinctUntilChanged()
 
+    private var sweepPending = true
+    private var sweptTrackIds: Set<String>? = null
+    private var lastPlaylists: List<OfflinePlaylist>? = null
     private var scheduledIds: Set<String> = emptySet()
     private var scheduledWifiOnly: Boolean? = null
 
     @Suppress("TooGenericExceptionCaught")
     fun start() {
         scope.launch {
-            val directory = settings.settings.first().offlineDirectoryUri
-            val initialized = try {
-                withContext(Dispatchers.IO) {
-                    storage.moveTo(directory)
-                    migrateLegacy()
+            while (isActive) {
+                val initialized = try {
+                    val directory = settings.settings.first().offlineDirectoryUri
+                    withContext(Dispatchers.IO) {
+                        storage.moveTo(directory)
+                        migrateLegacy()
+                    }
+                    true
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    mutableLocationChange.value = OfflineLocationChange.Failed(error)
+                    Log.w(TAG, "Could not initialize the selected offline folder", error)
+                    false
                 }
-                true
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                mutableLocationChange.value = OfflineLocationChange.Failed(error)
-                Log.w(TAG, "Could not initialize the selected offline folder", error)
-                false
+                if (initialized) {
+                    try {
+                        dropInvalidFiles()
+                        mutableLocationChange.value = OfflineLocationChange.Idle
+                        state.filterNotNull().collect { reconcileSafely(it) }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        mutableLocationChange.value = OfflineLocationChange.Failed(error)
+                        Log.w(TAG, "Offline observation interrupted; retrying", error)
+                    }
+                }
+                delay(30_000)
             }
-            if (!initialized) return@launch
-            dropInvalidFiles()
-            state.filterNotNull().collect { reconcileSafely(it) }
         }
     }
 
     fun localAudio(trackId: String): OfflineAudio? {
         val file = state.value?.files?.get(trackId) ?: return null
-        return storage.audio(file.fileName).takeIf { storage.usable(file.fileName, file.bytes) }
+        return storage.audioIfUsable(file.fileName, file.bytes)
     }
 
     suspend fun setKept(type: PlaybackContextType, refId: String, keep: Boolean) {
@@ -215,6 +235,8 @@ class OfflineRepository @Inject constructor(
                 WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME).result.get()
                 storage.moveTo(treeUri)
             }
+            sweepPending = true
+            lastPlaylists = null
             settings.setOfflineDirectory(treeUri)
             if (previous != null && previous != treeUri) releaseDirectoryPermission(previous)
             scheduledIds = emptySet()
@@ -252,7 +274,8 @@ class OfflineRepository @Inject constructor(
         val plan = state.filterNotNull().first().plan
         val track = plan.toDownload.firstOrNull { it.id !in handled } ?: return Step.Done
         val session = sessions.current ?: return Step.NoSession
-        if (storage.freeBytes() < track.size + FREE_SPACE_MARGIN) return Step.OutOfSpace
+        val freeBytes = storage.freeBytes()
+        if (freeBytes >= 0 && freeBytes < track.size + FREE_SPACE_MARGIN) return Step.OutOfSpace
         val part = storage.part(track.id)
         val url = ServerUrls.stream(session.baseUrl, track.id, StreamQuality.Original)
         mutableProgress.value = DownloadProgress(track.id, part.length(), track.size)
@@ -332,7 +355,7 @@ class OfflineRepository @Inject constructor(
 
     internal suspend fun reconcileSafely(state: OfflineState) {
         try {
-            reconcile(state)
+            locationMutex.withLock { reconcile(state) }
         } catch (error: java.io.IOException) {
             Log.w(TAG, "Offline storage is unavailable", error)
             mutableLocationChange.value = OfflineLocationChange.Failed(error)
@@ -352,11 +375,15 @@ class OfflineRepository @Inject constructor(
             syncPlaylists(state)
             return
         }
-        withContext(Dispatchers.IO) {
-            val keep = state.files.values.mapTo(mutableSetOf()) { it.fileName }
-            plan.toDownload.mapTo(keep) { OfflinePaths.part(it.id) }
-            keep += storage.playlistPaths()
-            storage.sweep(keep)
+        if (sweepPending || sweptTrackIds != plan.keep) {
+            withContext(Dispatchers.IO) {
+                val keep = state.files.values.mapTo(mutableSetOf()) { it.fileName }
+                plan.toDownload.mapTo(keep) { OfflinePaths.part(it.id) }
+                keep += storage.playlistPaths()
+                storage.sweep(keep)
+            }
+            sweepPending = false
+            sweptTrackIds = plan.keep
         }
         syncPlaylists(state)
         schedule(plan.toDownload.mapTo(mutableSetOf()) { it.id }, state.wifiOnly)
@@ -371,7 +398,7 @@ class OfflineRepository @Inject constructor(
             } ?: return@mapNotNull null
             val tracks = kept.tracks.mapNotNull { track ->
                 val file = state.files[track.id]
-                if (track.id in state.plan.keep && file != null && storage.usable(file.fileName, file.bytes)) {
+                if (track.id in state.plan.keep && file != null) {
                     track to file.fileName
                 } else {
                     null
@@ -379,7 +406,10 @@ class OfflineRepository @Inject constructor(
             }
             OfflinePlaylist(title, kept.collection.key, tracks)
         }
-        storage.syncPlaylists(playlists)
+        if (playlists != lastPlaylists) {
+            storage.syncPlaylists(playlists)
+            lastPlaylists = playlists
+        }
     }
 
     private fun schedule(ids: Set<String>, wifiOnly: Boolean, force: Boolean = false) {

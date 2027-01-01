@@ -11,6 +11,22 @@ import kotlinx.coroutines.launch
 /** Logical state only: never populate the snapshot with signed receiver URLs. */
 internal data class CastPlaybackState(val snapshot: PlaybackSnapshot, val playWhenReady: Boolean)
 
+/**
+ * Receivers play their queue sequentially. Materialize the phone's valid shuffle permutation once,
+ * retaining the shuffle flag and an identity permutation so refreshes and local restoration do not
+ * shuffle it a second time. The current entry is tracked by its original index, including duplicates.
+ */
+internal fun PlaybackSnapshot.inCastOrder(): PlaybackSnapshot {
+    if (!shuffle) return this
+    val order = shuffleOrder.takeIf { it.size == items.size && it.toSet() == items.indices.toSet() }
+        ?: items.indices.toList()
+    return copy(
+        items = order.map(items::get),
+        index = order.indexOf(index).coerceAtLeast(0),
+        shuffleOrder = items.indices.toList(),
+    )
+}
+
 /** Owns signing jobs for a selected route. All methods and callbacks run on the player thread. */
 internal class CastTransferCoordinator(
     private val preparation: CastPreparation,
@@ -31,17 +47,19 @@ internal class CastTransferCoordinator(
         operation?.cancel()
         preparation.invalidate()
         val request = ++revision
-        val current = currentState()?.snapshot?.validated()
-        if (current == null) {
+        val logical = currentState()?.snapshot?.validated()
+        if (logical == null) {
             // Selecting an output with nothing playing is valid. Wait for a queue change.
             return
         }
+        window.rememberLocalOrder(logical)
+        val current = logical.inCastOrder()
         operation = scope.launch {
             try {
                 prepareAndLoad(current, request)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 if (selected && revision == request) {
                     val detail = error.message?.takeIf { !it.contains("http", ignoreCase = true) }
                     fail("unexpected ${error.javaClass.simpleName}${detail?.let { ": $it" }.orEmpty()}")
@@ -69,7 +87,7 @@ internal class CastTransferCoordinator(
             is CastPreparation.Result.Ready -> {
                 if (!selected || revision != request) return
                 val latest = currentState()
-                val latestSnapshot = latest?.snapshot?.validated()
+                val latestSnapshot = latest?.snapshot?.validated()?.inCastOrder()
                 if (latest == null || latestSnapshot == null) {
                     fail("queue disappeared while signing URLs")
                     return
@@ -88,8 +106,11 @@ internal class CastTransferCoordinator(
                 delay((secondsRemaining * 1000 / 2).coerceAtLeast(1000))
                 if (selected) queueChanged()
             }
+
             CastPreparation.Result.Failed -> fail("server rejected or failed URL signing")
+
             CastPreparation.Result.Unsupported -> fail("queue contains an item that cannot be cast")
+
             CastPreparation.Result.Stale -> Unit
         }
     }

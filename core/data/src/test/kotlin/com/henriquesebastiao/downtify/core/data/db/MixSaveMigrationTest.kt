@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class MixSaveMigrationTest {
     @Test
-    fun `schema five migrates without dropping user preferences and pending save survives reopen`() = runBlocking {
+    fun `v5 preserves data`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val name = "mix-save-migration.db"
         context.deleteDatabase(name)

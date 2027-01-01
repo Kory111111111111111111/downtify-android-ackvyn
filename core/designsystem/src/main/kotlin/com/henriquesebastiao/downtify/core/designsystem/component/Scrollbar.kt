@@ -80,16 +80,10 @@ val ScrollbarTouchWidth = 24.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun VerticalScrollbar(
-    source: ScrollSource,
-    visible: Boolean,
-    scrolling: Boolean,
-    modifier: Modifier,
-) {
+private fun VerticalScrollbar(source: ScrollSource, visible: Boolean, scrolling: Boolean, modifier: Modifier) {
     if (!visible) return
     val scheme = MaterialTheme.colorScheme
     val thumbColor = scheme.primary
-    val trackColor = scheme.secondaryContainer
     val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
     var active by remember { mutableStateOf(false) }

@@ -176,9 +176,9 @@ fun MixesScreen(
                 item { GroupTitle(stringResource(R.string.mixes_saved)) }
             }
             items(state.saves, key = { it.id }) { mix -> SavedMixCard(mix, actions) }
-            if (state.supported && !state.libraryOnly && !state.generating &&
-                state.songs.isEmpty() && state.saves.isEmpty() && state.problem == null
-            ) {
+            val canGenerate = state.supported && !state.libraryOnly && !state.generating
+            val hasNoResults = state.songs.isEmpty() && state.saves.isEmpty() && state.problem == null
+            if (canGenerate && hasNoResults) {
                 item {
                     Spacer(Modifier.height(Spacing.lg))
                     EmptyState(

@@ -36,7 +36,7 @@ class WidgetCoverThemeTest {
                 palette = redPalette,
                 widthPx = 320,
                 heightPx = 120,
-                cornerRadiusPx = 28f,
+
             )
             assertEquals(320, backdrop.width)
             assertEquals(120, backdrop.height)
@@ -47,7 +47,7 @@ class WidgetCoverThemeTest {
                 palette = bluePalette,
                 widthPx = 320,
                 heightPx = 160,
-                cornerRadiusPx = 28f,
+
             )
             assertEquals(320, fullBleed.width)
             assertEquals(160, fullBleed.height)
@@ -58,9 +58,8 @@ class WidgetCoverThemeTest {
         }
     }
 
-    private fun solidBitmap(color: Int): Bitmap =
-        Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
-            val pixels = IntArray(64 * 64) { color }
-            setPixels(pixels, 0, 64, 0, 0, 64, 64)
-        }
+    private fun solidBitmap(color: Int): Bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+        val pixels = IntArray(64 * 64) { color }
+        setPixels(pixels, 0, 64, 0, 0, 64, 64)
+    }
 }

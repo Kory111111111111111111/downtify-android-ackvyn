@@ -65,7 +65,6 @@ import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
 fun ArtistRoute(
-    onBack: () -> Unit,
     onAlbum: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ArtistViewModel = hiltViewModel(),
@@ -73,7 +72,6 @@ fun ArtistRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ArtistScreen(
         state = state,
-        onBack = onBack,
         onAlbum = onAlbum,
         onPlay = viewModel::play,
         onPlayOrPause = viewModel::playOrPause,
@@ -96,7 +94,6 @@ fun ArtistRoute(
 @Composable
 fun ArtistScreen(
     state: ArtistUiState,
-    onBack: () -> Unit,
     onAlbum: (String) -> Unit,
     onPlay: (Int) -> Unit,
     onPlayOrPause: () -> Unit,
@@ -235,7 +232,6 @@ private fun ArtistPreview() {
     DowntifyTheme {
         ArtistScreen(
             state = ArtistUiState(loading = false, artist = artist, songs = artist.tracks),
-            onBack = {},
             onAlbum = {},
             onPlay = {},
             onPlayOrPause = {},

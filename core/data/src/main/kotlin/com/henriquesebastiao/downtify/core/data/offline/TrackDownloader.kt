@@ -17,6 +17,8 @@ import okhttp3.Response
 
 /** Downloads one file, resuming its partial target with an HTTP Range request. */
 class TrackDownloader(private val client: OkHttpClient) {
+    // Unknown partials (including after process death) must restart rather than splice sources.
+    private val validators = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     sealed interface Result {
         data class Complete(val bytes: Long, val etag: String? = null) : Result
@@ -36,29 +38,24 @@ class TrackDownloader(private val client: OkHttpClient) {
         onProgress: (Long) -> Unit,
         restarted: Boolean,
     ): Result {
-        val from = part.length()
+        val key = "$url:${part.path}"
+        val validator = validators[key]
+        val from = if (validator != null) part.length() else 0L
         val request = Request.Builder().url(url)
-            .apply { if (from > 0) header("Range", "bytes=$from-") }
+            .apply {
+                if (from > 0) {
+                    header("Range", "bytes=$from-")
+                    header("If-Range", requireNotNull(validator))
+                }
+            }
             .build()
         val call = client.newCall(request)
         val cancel = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
         return try {
             call.execute().use { response ->
-                when {
-                    response.code == HTTP_NOT_FOUND || response.code == HTTP_GONE -> Result.Gone
-
-                    response.code == HTTP_RANGE_NOT_SATISFIABLE && !restarted -> {
-                        part.delete()
-                        null
-                    }
-
-                    response.code == HTTP_PARTIAL && resumesAt(response, from) ->
-                        write(response, part, from, onProgress)
-
-                    response.code == HTTP_OK -> write(response, part, 0, onProgress)
-
-                    else -> Result.Failed(response.code)
-                }
+                handleResponse(response, part, Resume(key, validator, from), onProgress, restarted)
+            }.also { result ->
+                if (result is Result.Complete || result is Result.Gone) validators.remove(key)
             } ?: attempt(url, part, onProgress, restarted = true)
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive()
@@ -66,6 +63,42 @@ class TrackDownloader(private val client: OkHttpClient) {
         } finally {
             cancel?.dispose()
         }
+    }
+
+    private data class Resume(val key: String, val validator: String?, val from: Long)
+
+    private suspend fun handleResponse(
+        response: Response,
+        part: OfflineTarget,
+        resume: Resume,
+        onProgress: (Long) -> Unit,
+        restarted: Boolean,
+    ): Result? {
+        if (response.code == HTTP_OK) rememberValidator(response, resume.key)
+        return when {
+            response.code == HTTP_NOT_FOUND || response.code == HTTP_GONE -> Result.Gone
+            response.code == HTTP_RANGE_NOT_SATISFIABLE && !restarted -> {
+                part.delete()
+                null
+            }
+            response.code == HTTP_PARTIAL && canResume(response, resume) ->
+                write(response, part, resume.from, onProgress)
+            response.code == HTTP_PARTIAL && resume.from > 0 && !restarted -> {
+                part.delete()
+                validators.remove(resume.key)
+                null
+            }
+            response.code == HTTP_OK -> write(response, part, 0, onProgress)
+            else -> Result.Failed(response.code)
+        }
+    }
+
+    private fun canResume(response: Response, resume: Resume): Boolean = resume.from > 0 &&
+        resumesAt(response, resume.from) && response.header("ETag") == resume.validator
+
+    private fun rememberValidator(response: Response, key: String) {
+        val etag = response.header("ETag")?.takeUnless { it.startsWith("W/") }
+        if (etag == null) validators.remove(key) else validators[key] = etag
     }
 
     private fun resumesAt(response: Response, from: Long): Boolean =

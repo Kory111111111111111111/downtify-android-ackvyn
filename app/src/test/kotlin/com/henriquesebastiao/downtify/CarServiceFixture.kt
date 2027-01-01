@@ -15,6 +15,9 @@ import com.henriquesebastiao.downtify.core.player.PlaybackService
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.robolectric.util.ReflectionHelpers
 
@@ -77,6 +80,7 @@ internal class CarServiceFixture {
         service.resolver = mockk(relaxed = true)
         service.streamingClient = mockk(relaxed = true)
         service.syncCoordinator = mockk(relaxed = true)
+        service.applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }
 
     private fun track(id: String) = Track(

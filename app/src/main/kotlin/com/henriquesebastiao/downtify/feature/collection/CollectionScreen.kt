@@ -95,7 +95,6 @@ private fun BoxScope.scrollbarPlacement(): Modifier = Modifier
 
 @Composable
 fun CollectionRoute(
-    onBack: () -> Unit,
     onArtist: (String) -> Unit,
     onAlbum: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -106,7 +105,6 @@ fun CollectionRoute(
     val favoriteError by viewModel.favoriteError.collectAsStateWithLifecycle()
     CollectionScreen(
         state = state.copy(favoriteBusy = favoriteBusy, favoriteError = favoriteError),
-        onBack = onBack,
         onArtist = onArtist,
         onPlay = viewModel::play,
         onPlayOrPause = viewModel::playOrPause,
@@ -133,7 +131,6 @@ fun CollectionRoute(
 @Composable
 fun CollectionScreen(
     state: CollectionUiState,
-    onBack: () -> Unit,
     onArtist: (String) -> Unit,
     onPlay: (Int) -> Unit,
     onPlayOrPause: () -> Unit,
@@ -455,7 +452,6 @@ private fun AlbumPreview() {
                 isPlaying = true,
                 isCurrentContext = true,
             ),
-            onBack = {},
             onArtist = {},
             onPlay = {},
             onPlayOrPause = {},

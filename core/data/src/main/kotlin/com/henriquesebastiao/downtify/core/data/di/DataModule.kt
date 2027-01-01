@@ -30,8 +30,6 @@ internal object DataModule {
     fun database(@ApplicationContext context: Context): DowntifyDatabase =
         Room.databaseBuilder(context, DowntifyDatabase::class.java, "downtify.db")
             .addMigrations(MIGRATION_3_4)
-            // The library is a cache of the server's: rebuilding it on a schema change is a sync away.
-            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides

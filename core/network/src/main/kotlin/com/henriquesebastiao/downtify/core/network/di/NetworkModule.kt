@@ -4,6 +4,7 @@ import android.util.Log
 import com.henriquesebastiao.downtify.core.network.session.AuthInterceptor
 import com.henriquesebastiao.downtify.core.network.session.ClientCertificateManager
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import com.henriquesebastiao.downtify.core.network.session.WebSessionInterceptor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -35,6 +36,7 @@ object NetworkModule {
     @DefaultClient
     fun defaultClient(
         auth: AuthInterceptor,
+        webSession: WebSessionInterceptor,
         clientCerts: ClientCertificateManager,
         store: SessionStore,
     ): OkHttpClient = OkHttpClient.Builder()
@@ -43,6 +45,7 @@ object NetworkModule {
         .writeTimeout(30, TimeUnit.SECONDS)
         .let(clientCerts::configureTls)
         .addInterceptor(auth)
+        .addNetworkInterceptor(webSession)
         .build()
         .also { client ->
             store.onClientCertificateChanged = {

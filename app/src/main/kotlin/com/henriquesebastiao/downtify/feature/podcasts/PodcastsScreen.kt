@@ -65,8 +65,8 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
+import com.henriquesebastiao.downtify.core.model.PodcastSearchResult
 import com.henriquesebastiao.downtify.core.model.PodcastShow
-import com.henriquesebastiao.downtify.core.network.dto.PodcastSearchResultDto
 import com.henriquesebastiao.downtify.ui.common.CoverItem
 import com.henriquesebastiao.downtify.ui.common.LoadError
 import com.henriquesebastiao.downtify.ui.common.WebSessionLoginDialog
@@ -145,7 +145,7 @@ fun PodcastsScreen(
     onRefresh: () -> Unit,
     onSearch: (String) -> Unit = {},
     onSelectCategory: (PodcastBrowseCategory) -> Unit = {},
-    onSubscribe: (PodcastSearchResultDto) -> Unit = {},
+    onSubscribe: (PodcastSearchResult) -> Unit = {},
     onUnsubscribe: (PodcastShow) -> Unit = {},
     onOpenFindDialog: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -263,7 +263,7 @@ private fun InlinePodcastDiscovery(
     subscribedNames: Set<String>,
     onSearch: (String) -> Unit,
     onSelectCategory: (PodcastBrowseCategory) -> Unit,
-    onSubscribe: (PodcastSearchResultDto) -> Unit,
+    onSubscribe: (PodcastSearchResult) -> Unit,
 ) {
     var query by remember { mutableStateOf(state.browseQuery) }
 
@@ -347,7 +347,7 @@ private fun FindPodcastDialog(
     subscribedNames: Set<String>,
     onSearch: (String) -> Unit,
     onSelectCategory: (PodcastBrowseCategory) -> Unit,
-    onSubscribe: (PodcastSearchResultDto) -> Unit,
+    onSubscribe: (PodcastSearchResult) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf(state.browseQuery) }
@@ -440,10 +440,7 @@ private fun PodcastSearchField(
 }
 
 @Composable
-private fun CategoryChipRow(
-    selected: PodcastBrowseCategory?,
-    onSelect: (PodcastBrowseCategory) -> Unit,
-) {
+private fun CategoryChipRow(selected: PodcastBrowseCategory?, onSelect: (PodcastBrowseCategory) -> Unit) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         modifier = Modifier.fillMaxWidth(),
@@ -459,12 +456,7 @@ private fun CategoryChipRow(
 }
 
 @Composable
-private fun PodcastCatalogCard(
-    item: PodcastSearchResultDto,
-    busy: Boolean,
-    following: Boolean,
-    onSubscribe: () -> Unit,
-) {
+private fun PodcastCatalogCard(item: PodcastSearchResult, busy: Boolean, following: Boolean, onSubscribe: () -> Unit) {
     Surface(
         shape = DowntifyShape.Section,
         color = MaterialTheme.colorScheme.surfaceContainer,

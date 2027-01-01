@@ -14,12 +14,12 @@ import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.TrackSwipeAction
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
-import com.henriquesebastiao.downtify.ui.common.AppIconSwitcher
 import com.henriquesebastiao.downtify.core.model.AppFont
 import com.henriquesebastiao.downtify.core.model.NormalizationLevel
 import com.henriquesebastiao.downtify.core.model.StreamFormat
 import com.henriquesebastiao.downtify.core.model.StreamQuality
 import com.henriquesebastiao.downtify.core.model.Transcoding
+import com.henriquesebastiao.downtify.ui.common.AppIconSwitcher
 import com.henriquesebastiao.downtify.update.AppUpdateManager
 import com.henriquesebastiao.downtify.update.ReleaseHistoryState
 import com.henriquesebastiao.downtify.update.ReleaseInfo
@@ -55,6 +55,8 @@ data class SettingsUiState(
 )
 
 @HiltViewModel
+// Each independent preference/action remains a named UI callback rather than an untyped dispatcher.
+@Suppress("TooManyFunctions")
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val server: ServerRepository,

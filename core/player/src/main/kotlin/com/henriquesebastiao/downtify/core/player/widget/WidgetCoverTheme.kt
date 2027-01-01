@@ -67,12 +67,7 @@ internal object WidgetCoverTheme {
         )
     }
 
-    private fun buildPalette(
-        container: Int,
-        onContainer: Int,
-        primary: Int,
-        onPrimary: Int,
-    ): WidgetPalette {
+    private fun buildPalette(container: Int, onContainer: Int, primary: Int, onPrimary: Int): WidgetPalette {
         val dock = onPrimary
         return WidgetPalette(
             container = container,
@@ -124,7 +119,6 @@ internal object WidgetCoverTheme {
         palette: WidgetPalette,
         widthPx: Int,
         heightPx: Int,
-        cornerRadiusPx: Float,
     ): Bitmap {
         val safeW = widthPx.coerceIn(MIN_BACKDROP_PX, MAX_BACKDROP_W_PX)
         val safeH = heightPx.coerceIn(MIN_BACKDROP_PX, MAX_BACKDROP_H_PX)
@@ -176,7 +170,6 @@ internal object WidgetCoverTheme {
         palette: WidgetPalette,
         widthPx: Int,
         heightPx: Int = widthPx,
-        cornerRadiusPx: Float = 0f,
     ): Bitmap {
         val rawW = widthPx.coerceAtLeast(MIN_BACKDROP_PX)
         val rawH = heightPx.coerceAtLeast(MIN_BACKDROP_PX)
@@ -248,13 +241,7 @@ internal object WidgetCoverTheme {
         return output
     }
 
-    private fun fitInsideRect(
-        srcW: Int,
-        srcH: Int,
-        dstW: Int,
-        dstH: Int,
-        pinTop: Boolean = false,
-    ): Rect {
+    private fun fitInsideRect(srcW: Int, srcH: Int, dstW: Int, dstH: Int, pinTop: Boolean = false): Rect {
         val safeSrcW = srcW.coerceAtLeast(1)
         val safeSrcH = srcH.coerceAtLeast(1)
         val scale = minOf(dstW.toFloat() / safeSrcW, dstH.toFloat() / safeSrcH)

@@ -2,7 +2,8 @@ package com.henriquesebastiao.downtify.core.data.offline
 
 import android.content.Context
 import android.net.Uri
-import android.os.StatFs
+import android.system.ErrnoException
+import android.system.Os
 import androidx.documentfile.provider.DocumentFile
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -64,7 +65,21 @@ internal class SafOfflineBackend(private val context: Context, private val tree:
         list().filter { it.path !in keepPaths }.forEach { delete(it.path) }
     }
 
-    override fun freeBytes(): Long = StatFs(context.filesDir.path).availableBytes
+    override fun freeBytes(): Long = try {
+        // The tree may be on an SD card or another volume, never assume filesDir's disk.
+        context.contentResolver.openFileDescriptor(tree.uri, "r")?.use { descriptor ->
+            val stats = Os.fstatvfs(descriptor.fileDescriptor)
+            stats.f_bavail * stats.f_frsize
+        } ?: -1L
+    } catch (_: IOException) {
+        -1L // Some document providers cannot expose a directory descriptor/capacity.
+    } catch (_: ErrnoException) {
+        -1L
+    } catch (_: SecurityException) {
+        -1L
+    } catch (_: UnsupportedOperationException) {
+        -1L
+    }
 
     private fun managedRoot(create: Boolean): DocumentFile? {
         val existing = tree.findFile(MANAGED_FOLDER)

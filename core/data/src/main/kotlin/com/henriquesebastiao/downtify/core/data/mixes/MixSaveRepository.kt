@@ -22,11 +22,15 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -42,15 +46,17 @@ class MixSaveRepository @Inject constructor(
 ) {
     private val work = WorkManager.getInstance(context)
     private val dao = db.mixSaves()
-    val saves: StateFlow<List<SavedMix>> = sessions.session.flatMapLatest { session ->
-        if (session == null) {
-            flowOf(emptyList())
-        } else {
-            dao.observe(session.cacheOwner).map { rows ->
-                rows.map { SavedMix(it.id, NetworkJson.decodeFromString<MixSaveState>(it.payload)) }
+    val saves: StateFlow<List<SavedMix>> = flow { emitAll(sessions.session) }
+        .flowOn(Dispatchers.IO)
+        .flatMapLatest { session ->
+            if (session == null) {
+                flowOf(emptyList())
+            } else {
+                dao.observe(session.cacheOwner).map { rows ->
+                    rows.mapNotNull { row -> decodeMixSave(row.payload)?.let { SavedMix(row.id, it) } }
+                }
             }
-        }
-    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Reconcile the database/enqueue boundary if Android died between those two operations. */
     fun start() {
@@ -81,7 +87,7 @@ class MixSaveRepository @Inject constructor(
     suspend fun retry(id: String) {
         val entity = dao.get(id) ?: return
         if (entity.owner != sessions.current?.cacheOwner) return
-        val state = NetworkJson.decodeFromString<MixSaveState>(entity.payload)
+        val state = decodeMixSave(entity.payload) ?: return
         if (state.complete) return
         // A retry must run after a worker that has just published its error, not be
         // dropped by KEEP while that worker is still returning its result.
@@ -108,4 +114,13 @@ class MixSaveRepository @Inject constructor(
     }
 
     private fun workName(id: String) = "mix-save:$id"
+}
+
+/** A corrupt checkpoint must not terminate observation of all other saves. */
+internal fun decodeMixSave(payload: String): MixSaveState? = try {
+    NetworkJson.decodeFromString<MixSaveState>(payload)
+} catch (_: kotlinx.serialization.SerializationException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
 }

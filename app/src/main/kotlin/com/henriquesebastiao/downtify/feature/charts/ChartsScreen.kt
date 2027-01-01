@@ -246,11 +246,7 @@ fun ChartsScreen(
 }
 
 @Composable
-private fun SortChipRow(
-    options: List<Pair<String, Boolean>>,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun SortChipRow(options: List<Pair<String, Boolean>>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()

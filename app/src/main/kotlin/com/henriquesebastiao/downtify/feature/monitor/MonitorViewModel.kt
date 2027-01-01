@@ -170,6 +170,7 @@ class MonitorViewModel @Inject constructor(
                 }
 
                 is ServerResult.Failed -> handleWriteFailure(result.status)
+
                 ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
             }
             _state.update { it.copy(busyWatchId = null) }
@@ -187,6 +188,7 @@ class MonitorViewModel @Inject constructor(
                 }
 
                 is ServerResult.Failed -> handleWriteFailure(result.status)
+
                 ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
             }
             _state.update { it.copy(busyWatchId = null) }
@@ -204,6 +206,7 @@ class MonitorViewModel @Inject constructor(
                 }
 
                 is ServerResult.Failed -> handleWriteFailure(result.status)
+
                 ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
             }
             _state.update { it.copy(busyWatchId = null) }
@@ -226,6 +229,7 @@ class MonitorViewModel @Inject constructor(
                 }
 
                 is ServerResult.Failed -> handleWriteFailure(result.status)
+
                 ServerResult.Unreachable -> _state.update { it.copy(message = MonitorMessage.ActionFailed) }
             }
             _state.update { it.copy(adding = false) }

@@ -52,7 +52,7 @@ class SignedUrlRepositoryTest {
     @Test fun `authenticated sign request and output retain proxy path`() = runTest {
         server.enqueue(response(signed()))
         val result = repository.sign(listOf(item)) as ServerResult.Ok
-        assertEquals("${server.url("/proxy").toString()}${signed()}", result.value.urls.single())
+        assertEquals("${server.url("/proxy")}${signed()}", result.value.urls.single())
         assertEquals(expiry, result.value.expiresAt)
         assertFalse(result.value.toString().contains("signature"))
         val request = server.takeRequest()
@@ -68,8 +68,11 @@ class SignedUrlRepositoryTest {
 
     @Test fun `invalid and unsupported requests never reach server`() = runTest {
         val invalid = listOf(
-            SignableUrl("/api/stream/file"), SignableUrl("//evil/cover"), SignableUrl("/downloads/../secret"),
-            SignableUrl("/downloads/a\nfile"), SignableUrl("/cover", mapOf("sig" to "x")),
+            SignableUrl("/api/stream/file"),
+            SignableUrl("//evil/cover"),
+            SignableUrl("/downloads/../secret"),
+            SignableUrl("/downloads/a\nfile"),
+            SignableUrl("/cover", mapOf("sig" to "x")),
         )
         invalid.forEach { assertTrue(repository.sign(listOf(it)) is ServerResult.Failed) }
         assertTrue(repository.sign(emptyList()) is ServerResult.Failed)
@@ -79,10 +82,14 @@ class SignedUrlRepositoryTest {
 
     @Test fun `rejects untrusted or mismatched responses`() = runTest {
         val invalid = listOf(
-            "https://evil.test/x?${signed().substringAfter('?')}", "//evil.test/x?sig=x",
-            signed("/api/v1/tracks/other/stream"), signed(extra = "format=mp3"),
-            signed() + "&format=aac", signed().replace("kid=device", "kid=other"),
-            signed().replace("sig=signature", "sig=secret-token"), signed() + "#fragment",
+            "https://evil.test/x?${signed().substringAfter('?')}",
+            "//evil.test/x?sig=x",
+            signed("/api/v1/tracks/other/stream"),
+            signed(extra = "format=mp3"),
+            signed() + "&format=aac",
+            signed().replace("kid=device", "kid=other"),
+            signed().replace("sig=signature", "sig=secret-token"),
+            signed() + "#fragment",
         )
         invalid.forEach { url ->
             server.enqueue(response(url))

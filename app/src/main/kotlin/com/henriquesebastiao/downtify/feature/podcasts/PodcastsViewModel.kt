@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.ServerResult
 import com.henriquesebastiao.downtify.core.data.podcasts.PodcastsRepository
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
+import com.henriquesebastiao.downtify.core.model.PodcastSearchResult
 import com.henriquesebastiao.downtify.core.model.PodcastShow
-import com.henriquesebastiao.downtify.core.network.dto.PodcastSearchResultDto
 import com.henriquesebastiao.downtify.ui.common.LoadError
 import com.henriquesebastiao.downtify.ui.common.loadError
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,7 +45,7 @@ data class PodcastsUiState(
     val browseQuery: String = "",
     val browseLoading: Boolean = false,
     val browseDone: Boolean = false,
-    val browseResults: List<PodcastSearchResultDto> = emptyList(),
+    val browseResults: List<PodcastSearchResult> = emptyList(),
     val busyKey: String? = null,
 )
 
@@ -58,7 +58,7 @@ sealed interface PodcastsMessage {
 }
 
 private sealed interface PendingSubscribe {
-    data class Item(val item: PodcastSearchResultDto) : PendingSubscribe
+    data class Item(val item: PodcastSearchResult) : PendingSubscribe
     data class Url(val url: String) : PendingSubscribe
 }
 
@@ -168,7 +168,7 @@ class PodcastsViewModel @Inject constructor(
         }
     }
 
-    fun subscribeItem(item: PodcastSearchResultDto) {
+    fun subscribeItem(item: PodcastSearchResult) {
         if (!state.value.hasWebSession) {
             pendingSubscribe = PendingSubscribe.Item(item)
             viewModelScope.launch { messageChannel.send(PodcastsMessage.NeedsLogin) }

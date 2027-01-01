@@ -147,7 +147,8 @@ fun NativeCastSheet(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     devices.forEach { device ->
-                        val isCurrent = castState.device?.id == device.id && (castState.connected || castState.connecting)
+                        val isCurrent =
+                            castState.device?.id == device.id && (castState.connected || castState.connecting)
                         CastDeviceRow(
                             device = device,
                             connected = isCurrent && castState.connected,
@@ -227,12 +228,7 @@ private fun ActiveCastCard(
 }
 
 @Composable
-private fun CastDeviceRow(
-    device: CastV2Device,
-    connected: Boolean,
-    connecting: Boolean,
-    onClick: () -> Unit,
-) {
+private fun CastDeviceRow(device: CastV2Device, connected: Boolean, connecting: Boolean, onClick: () -> Unit) {
     Surface(
         shape = DowntifyShape.Section,
         color = if (connected) {
@@ -273,6 +269,7 @@ private fun CastDeviceRow(
             }
             when {
                 connecting -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+
                 connected -> Icon(
                     painterResource(DowntifyIcons.CheckCircle),
                     contentDescription = null,

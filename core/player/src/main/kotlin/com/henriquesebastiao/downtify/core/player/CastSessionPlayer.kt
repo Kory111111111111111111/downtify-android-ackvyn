@@ -1,12 +1,13 @@
 package com.henriquesebastiao.downtify.core.player
 
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.FlagSet
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.henriquesebastiao.downtify.core.model.PlaybackSnapshot
+import com.henriquesebastiao.downtify.core.model.SavedPlaybackItem
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Wraps [Player] for [androidx.media3.session.MediaLibrarySession] so queue mutations while
@@ -16,26 +17,42 @@ import com.henriquesebastiao.downtify.core.model.PlaybackSnapshot
 @UnstableApi
 internal class CastSessionPlayer(
     player: Player,
-    private val isRemoteActive: () -> Boolean,
+    isRemoteActive: () -> Boolean,
     private val isLoading: () -> Boolean,
     private val currentLogicalState: () -> CastPlaybackState?,
     private val remoteIndexIfLoaded: (List<String>, Int) -> Int?,
     private val onPendingQueue: (CastPlaybackState) -> Unit,
-) : ForwardingPlayer(player) {
+    private val logicalIndexOf: (Int) -> Int? = { it },
+    private val localShuffleState: (CastPlaybackState) -> CastPlaybackState = { it },
+    private val onShuffleModeChanged: (Boolean) -> Boolean = { false },
+    private val onLocalReshuffle: () -> Unit = {},
+) : CastPendingPlayer(player, isRemoteActive) {
 
-    var pendingState: CastPlaybackState? = null
-        private set
+    // Controllers address the receiver window even while a logical edit is awaiting signed URLs.
+    private var pendingWindowStart = 0
+    private val listeners = CopyOnWriteArrayList<Player.Listener>()
 
-    fun clearPendingState() {
-        pendingState = null
+    override fun addListener(listener: Player.Listener) {
+        listeners.addIfAbsent(listener)
+        super.addListener(listener)
     }
 
-    fun clearPendingStateIfMatching(snapshot: PlaybackSnapshot) {
-        val current = pendingState?.snapshot ?: return
-        if (current.items == snapshot.items && current.index == snapshot.index) {
-            pendingState = null
+    override fun removeListener(listener: Player.Listener) {
+        listeners.remove(listener)
+        super.removeListener(listener)
+    }
+
+    override fun getAvailableCommands(): Player.Commands {
+        val base = super.getAvailableCommands()
+        return if (isRemoteActive() && !base.contains(COMMAND_SET_SHUFFLE_MODE)) {
+            base.buildUpon().add(COMMAND_SET_SHUFFLE_MODE).build()
+        } else {
+            base
         }
     }
+
+    override fun isCommandAvailable(command: Int): Boolean =
+        (command == COMMAND_SET_SHUFFLE_MODE && isRemoteActive()) || super.isCommandAvailable(command)
 
     override fun setMediaItem(mediaItem: MediaItem) = setMediaItems(mutableListOf(mediaItem), true)
 
@@ -52,8 +69,17 @@ internal class CastSessionPlayer(
             super.setMediaItems(mediaItems, resetPosition)
             return
         }
-        val startIndex = if (resetPosition || mediaItems.isEmpty()) 0 else currentMediaItemIndex.coerceIn(0, mediaItems.lastIndex)
-        val startPositionMs = if (resetPosition) 0L else currentPosition.coerceAtLeast(0L)
+        val base = pendingState ?: currentLogicalState()
+        val startIndex = if (resetPosition || mediaItems.isEmpty()) {
+            0
+        } else {
+            (base?.snapshot?.index ?: currentMediaItemIndex).coerceIn(0, mediaItems.lastIndex)
+        }
+        val startPositionMs = if (resetPosition) {
+            0L
+        } else {
+            (base?.snapshot?.positionMs ?: currentPosition).coerceAtLeast(0L)
+        }
         interceptSetMediaItems(mediaItems, startIndex, startPositionMs)
     }
 
@@ -83,79 +109,134 @@ internal class CastSessionPlayer(
             super.addMediaItems(index, mediaItems)
             return
         }
-        interceptAddMediaItems(index, mediaItems)
+        val size = (pendingState ?: currentLogicalState())?.snapshot?.items?.size ?: 0
+        interceptAddMediaItems(mappedIndex(index, size), mediaItems)
     }
 
-    override fun prepare() {
-        if (isRemoteActive() && pendingState != null) return
-        super.prepare()
-    }
+    override fun removeMediaItem(index: Int) = removeMediaItems(index, index + 1)
 
-    override fun play() {
-        if (isRemoteActive() && pendingState != null) {
-            pendingState = pendingState?.copy(playWhenReady = true)
+    override fun removeMediaItems(fromIndex: Int, toIndex: Int) {
+        if (!isRemoteActive()) {
+            super.removeMediaItems(fromIndex, toIndex)
             return
         }
-        super.play()
+        mutateQueue { entries ->
+            entries.subList(mappedIndex(fromIndex, entries.size), mappedIndex(toIndex, entries.size)).clear()
+        }
     }
 
-    override fun pause() {
-        if (isRemoteActive() && pendingState != null) {
-            pendingState = pendingState?.copy(playWhenReady = false)
+    override fun moveMediaItem(currentIndex: Int, newIndex: Int) =
+        moveMediaItems(currentIndex, currentIndex + 1, newIndex)
+
+    override fun moveMediaItems(fromIndex: Int, toIndex: Int, newIndex: Int) {
+        if (!isRemoteActive()) {
+            super.moveMediaItems(fromIndex, toIndex, newIndex)
             return
         }
-        super.pause()
+        mutateQueue { entries ->
+            val from = mappedIndex(fromIndex, entries.size)
+            val to = mappedIndex(toIndex, entries.size)
+            val destination = mappedIndex(newIndex, entries.size)
+            val moved = entries.subList(from, to).toList()
+            entries.subList(from, to).clear()
+            entries.addAll(destination.coerceAtMost(entries.size), moved)
+        }
     }
 
-    override fun setPlayWhenReady(playWhenReady: Boolean) {
-        if (isRemoteActive() && pendingState != null) {
-            pendingState = pendingState?.copy(playWhenReady = playWhenReady)
+    override fun replaceMediaItem(index: Int, mediaItem: MediaItem) =
+        replaceMediaItems(index, index + 1, mutableListOf(mediaItem))
+
+    override fun replaceMediaItems(fromIndex: Int, toIndex: Int, mediaItems: MutableList<MediaItem>) {
+        if (!isRemoteActive()) {
+            super.replaceMediaItems(fromIndex, toIndex, mediaItems)
             return
         }
-        super.setPlayWhenReady(playWhenReady)
-    }
-
-    override fun setPlaylistMetadata(mediaMetadata: MediaMetadata) {
-        if (isRemoteActive() && pendingState != null) {
-            val pending = pendingState ?: return
-            pendingState = pending.copy(
-                snapshot = pending.snapshot.copy(context = MediaItems.contextOf(mediaMetadata)),
-            )
+        mutateQueue { entries ->
+            val from = mappedIndex(fromIndex, entries.size)
+            val to = mappedIndex(toIndex, entries.size)
+            entries.subList(from, to).clear()
+            entries.addAll(from, mediaItems.map { IndexedValue(-1, MediaItems.saved(it)) })
         }
-        super.setPlaylistMetadata(mediaMetadata)
     }
 
-    override fun setPlaybackSpeed(speed: Float) {
-        if (isRemoteActive() && pendingState != null) {
-            val pending = pendingState ?: return
-            pendingState = pending.copy(snapshot = pending.snapshot.copy(speed = speed))
+    override fun clearMediaItems() {
+        if (!isRemoteActive()) {
+            super.clearMediaItems()
             return
         }
-        super.setPlaybackSpeed(speed)
+        mutateQueue { it.clear() }
+    }
+
+    override fun getShuffleModeEnabled(): Boolean = if (isRemoteActive()) {
+        (pendingState ?: currentLogicalState())?.snapshot?.shuffle ?: super.getShuffleModeEnabled()
+    } else {
+        super.getShuffleModeEnabled()
     }
 
     override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
-        if (isRemoteActive() && pendingState != null) {
-            val pending = pendingState ?: return
-            pendingState = pending.copy(snapshot = pending.snapshot.copy(shuffle = shuffleModeEnabled))
+        if (!isRemoteActive()) {
+            if (shuffleModeEnabled && !super.getShuffleModeEnabled()) {
+                onLocalReshuffle()
+            }
+            super.setShuffleModeEnabled(shuffleModeEnabled)
             return
         }
-        super.setShuffleModeEnabled(shuffleModeEnabled)
+        val wasPending = pendingState != null
+        val current = pendingState ?: currentLogicalState() ?: return
+        if (current.snapshot.shuffle == shuffleModeEnabled) return
+        val base = localShuffleState(current)
+        val order = if (shuffleModeEnabled) {
+            val currentIdx = base.snapshot.index.coerceIn(0, (base.snapshot.items.size - 1).coerceAtLeast(0))
+            if (base.snapshot.items.isEmpty()) {
+                emptyList()
+            } else {
+                listOf(currentIdx) + (base.snapshot.items.indices - currentIdx).shuffled()
+            }
+        } else {
+            base.snapshot.items.indices.toList()
+        }
+        val next = base.copy(snapshot = base.snapshot.copy(shuffle = shuffleModeEnabled, shuffleOrder = order))
+        // The new receiver window is addressed in its canonical full-queue coordinates after signing.
+        pendingWindowStart = 0
+        pendingState = next
+        if (!onShuffleModeChanged(shuffleModeEnabled)) {
+            val events = Player.Events(FlagSet.Builder().add(EVENT_SHUFFLE_MODE_ENABLED_CHANGED).build())
+            for (listener in listeners) {
+                listener.onShuffleModeEnabledChanged(shuffleModeEnabled)
+                listener.onEvents(this, events)
+            }
+        }
+        if (!wasPending) onPendingQueue(next)
     }
 
-    override fun setRepeatMode(repeatMode: Int) {
-        if (isRemoteActive() && pendingState != null) {
-            val pending = pendingState ?: return
-            pendingState = pending.copy(snapshot = pending.snapshot.copy(repeatMode = repeatMode))
-            return
-        }
-        super.setRepeatMode(repeatMode)
+    private fun mappedIndex(index: Int, size: Int): Int = when {
+        pendingState != null -> (pendingWindowStart + index).coerceIn(0, size)
+        index == mediaItemCount && index > 0 -> ((logicalIndexOf(index - 1) ?: (index - 1)) + 1).coerceIn(0, size)
+        else -> (logicalIndexOf(index) ?: index).coerceIn(0, size)
+    }
+
+    private fun mutateQueue(mutate: (MutableList<IndexedValue<SavedPlaybackItem>>) -> Unit) {
+        val base = pendingState ?: currentLogicalState() ?: return
+        if (pendingState == null) pendingWindowStart = logicalIndexOf(0) ?: 0
+        val entries = base.snapshot.items.withIndex().toMutableList()
+        mutate(entries)
+        val retained = entries.indexOfFirst { it.index == base.snapshot.index }
+        val successor = entries.indexOfFirst { it.index == -1 || it.index >= base.snapshot.index }
+        val index = if (retained >= 0) retained else successor.takeIf { it >= 0 } ?: entries.lastIndex.coerceAtLeast(0)
+        val snapshot = base.snapshot.copy(
+            items = entries.map { it.value },
+            index = index,
+            positionMs = if (retained >= 0) base.snapshot.positionMs else 0L,
+            shuffleOrder = emptyList(),
+        )
+        val next = base.copy(snapshot = snapshot, playWhenReady = entries.isNotEmpty() && base.playWhenReady)
+        pendingState = next
+        onPendingQueue(next)
     }
 
     private fun interceptSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) {
         if (mediaItems.isEmpty()) {
-            pendingState = null
-            super.clearMediaItems()
+            clearMediaItems()
             return
         }
         val targetIndex = if (startIndex == C.INDEX_UNSET) 0 else startIndex.coerceIn(0, mediaItems.lastIndex)
@@ -176,46 +257,50 @@ internal class CastSessionPlayer(
             }
             return
         }
-        val base = pendingState ?: currentLogicalState()
-        val snapshot = PlaybackSnapshot(
+        val base = queueSnapshot()
+        val snapshot = base.copy(
             items = mediaItems.map(MediaItems::saved),
             index = targetIndex,
             positionMs = targetPosition,
-            shuffle = base?.snapshot?.shuffle ?: shuffleModeEnabled,
             shuffleOrder = emptyList(),
-            repeatMode = base?.snapshot?.repeatMode ?: repeatMode,
-            speed = base?.snapshot?.speed ?: playbackParameters.speed,
-            context = MediaItems.contextOf(playlistMetadata) ?: base?.snapshot?.context,
+            context = MediaItems.contextOf(playlistMetadata) ?: base.context,
         )
         val next = CastPlaybackState(snapshot = snapshot, playWhenReady = pendingState?.playWhenReady ?: playWhenReady)
+        pendingWindowStart = 0
         pendingState = next
         onPendingQueue(next)
     }
 
     private fun interceptAddMediaItems(index: Int, mediaItems: List<MediaItem>) {
         if (mediaItems.isEmpty()) return
-        val base = pendingState ?: currentLogicalState()
-        val existing = base?.snapshot?.items.orEmpty()
+        val base = queueSnapshot()
+        val existing = base.items
         val insertAt = index.coerceIn(0, existing.size)
         val added = mediaItems.map(MediaItems::saved)
         val merged = existing.toMutableList().apply { addAll(insertAt, added) }
         val newIndex = when {
             existing.isEmpty() -> 0
-            insertAt <= (base?.snapshot?.index ?: 0) -> (base?.snapshot?.index ?: 0) + added.size
-            else -> base?.snapshot?.index ?: 0
+            insertAt <= base.index -> base.index + added.size
+            else -> base.index
         }
-        val snapshot = PlaybackSnapshot(
+        val snapshot = base.copy(
             items = merged,
             index = newIndex.coerceIn(0, merged.lastIndex),
-            positionMs = base?.snapshot?.positionMs ?: 0L,
-            shuffle = base?.snapshot?.shuffle ?: shuffleModeEnabled,
             shuffleOrder = emptyList(),
-            repeatMode = base?.snapshot?.repeatMode ?: repeatMode,
-            speed = base?.snapshot?.speed ?: playbackParameters.speed,
-            context = base?.snapshot?.context ?: MediaItems.contextOf(playlistMetadata),
         )
         val next = CastPlaybackState(snapshot = snapshot, playWhenReady = pendingState?.playWhenReady ?: playWhenReady)
+        if (pendingState == null) pendingWindowStart = logicalIndexOf(0) ?: 0
         pendingState = next
         onPendingQueue(next)
     }
+    private fun queueSnapshot(): PlaybackSnapshot = (pendingState ?: currentLogicalState())?.snapshot
+        ?: PlaybackSnapshot(
+            items = emptyList(),
+            index = 0,
+            positionMs = 0L,
+            shuffle = shuffleModeEnabled,
+            repeatMode = repeatMode,
+            speed = playbackParameters.speed,
+            context = MediaItems.contextOf(playlistMetadata),
+        )
 }

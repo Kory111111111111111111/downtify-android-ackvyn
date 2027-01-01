@@ -40,21 +40,16 @@ class HomeScreenTest {
     private fun show(
         state: HomeUiState,
         onOpenRecent: (RecentContext) -> Unit = {},
-        onOpenSimilar: () -> Unit = {},
-        onOpenDiscover: () -> Unit = {},
         onOpenMenu: () -> Unit = {},
     ) {
         compose.setContent {
             DowntifyTheme {
                 HomeScreen(
                     state = state,
-                    onOpenSettings = {},
                     onOpenRecent = onOpenRecent,
                     onOpenAlbum = {},
                     onSeeAll = {},
                     onRefresh = {},
-                    onOpenSimilar = onOpenSimilar,
-                    onOpenDiscover = onOpenDiscover,
                     onOpenMenu = onOpenMenu,
                 )
             }

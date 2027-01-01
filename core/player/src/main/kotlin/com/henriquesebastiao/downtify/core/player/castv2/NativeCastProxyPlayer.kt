@@ -41,6 +41,7 @@ internal class NativeCastProxyPlayer(
     private var remotePositionTimestampMs: Long = 0L
     private var remoteDurationMs: Long = C.TIME_UNSET
     private var remoteRepeatMode: Int = REPEAT_MODE_OFF
+    private var remoteShuffleModeEnabled: Boolean = false
 
     fun activateRemote(
         initialItems: List<MediaItem> = emptyList(),
@@ -49,6 +50,7 @@ internal class NativeCastProxyPlayer(
         playWhenReady: Boolean = false,
         playlistMetadata: MediaMetadata = MediaMetadata.EMPTY,
         repeatMode: Int = REPEAT_MODE_OFF,
+        shuffleModeEnabled: Boolean = false,
     ) {
         nativeActive = true
         remoteItems = initialItems
@@ -60,6 +62,7 @@ internal class NativeCastProxyPlayer(
         remoteDurationMs = C.TIME_UNSET
         remotePlaylistMetadata = playlistMetadata
         remoteRepeatMode = repeatMode
+        remoteShuffleModeEnabled = shuffleModeEnabled
         invalidateState()
     }
 
@@ -70,6 +73,7 @@ internal class NativeCastProxyPlayer(
         playWhenReady: Boolean,
         playlistMetadata: MediaMetadata,
         repeatMode: Int,
+        shuffleModeEnabled: Boolean = remoteShuffleModeEnabled,
     ) {
         remoteItems = items
         remoteIndex = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
@@ -79,6 +83,13 @@ internal class NativeCastProxyPlayer(
         remotePlaybackState = if (items.isEmpty()) STATE_IDLE else STATE_BUFFERING
         remotePlaylistMetadata = playlistMetadata
         remoteRepeatMode = repeatMode
+        remoteShuffleModeEnabled = shuffleModeEnabled
+        invalidateState()
+    }
+
+    fun setRemoteShuffleMode(enabled: Boolean) {
+        if (!nativeActive || remoteShuffleModeEnabled == enabled) return
+        remoteShuffleModeEnabled = enabled
         invalidateState()
     }
 
@@ -128,6 +139,7 @@ internal class NativeCastProxyPlayer(
         remotePositionMs = 0L
         remoteDurationMs = C.TIME_UNSET
         remotePlaylistMetadata = MediaMetadata.EMPTY
+        remoteShuffleModeEnabled = false
         invalidateState()
     }
 
@@ -161,6 +173,7 @@ internal class NativeCastProxyPlayer(
             .setCurrentMediaItemIndex(safeIndex)
             .setContentPositionMs(posSupplier)
             .setRepeatMode(remoteRepeatMode)
+            .setShuffleModeEnabled(remoteShuffleModeEnabled)
             .build()
     }
 
@@ -203,6 +216,13 @@ internal class NativeCastProxyPlayer(
         return Futures.immediateVoidFuture()
     }
 
+    override fun handleSetPlaylistMetadata(playlistMetadata: MediaMetadata): ListenableFuture<*> {
+        if (!nativeActive) return super.handleSetPlaylistMetadata(playlistMetadata)
+        remotePlaylistMetadata = playlistMetadata
+        invalidateState()
+        return Futures.immediateVoidFuture()
+    }
+
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
         if (!nativeActive) return super.handleSetRepeatMode(repeatMode)
         remoteRepeatMode = repeatMode
@@ -211,9 +231,19 @@ internal class NativeCastProxyPlayer(
         return Futures.immediateVoidFuture()
     }
 
+    override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
+        if (!nativeActive) return super.handleSetShuffleModeEnabled(shuffleModeEnabled)
+        remoteShuffleModeEnabled = shuffleModeEnabled
+        invalidateState()
+        return Futures.immediateVoidFuture()
+    }
+
     companion object {
         internal val NATIVE_COMMANDS: Player.Commands = Player.Commands.Builder()
             .addAll(
+                COMMAND_CHANGE_MEDIA_ITEMS,
+                COMMAND_SET_MEDIA_ITEM,
+                COMMAND_SET_PLAYLIST_METADATA,
                 COMMAND_PLAY_PAUSE,
                 COMMAND_PREPARE,
                 COMMAND_STOP,
@@ -227,6 +257,7 @@ internal class NativeCastProxyPlayer(
                 COMMAND_SEEK_BACK,
                 COMMAND_SEEK_FORWARD,
                 COMMAND_SET_REPEAT_MODE,
+                COMMAND_SET_SHUFFLE_MODE,
                 COMMAND_GET_CURRENT_MEDIA_ITEM,
                 COMMAND_GET_TIMELINE,
                 COMMAND_GET_MEDIA_ITEMS_METADATA,

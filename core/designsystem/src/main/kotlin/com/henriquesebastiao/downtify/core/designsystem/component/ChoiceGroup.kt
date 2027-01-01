@@ -48,7 +48,6 @@ fun <T> ChoiceGroup(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     role: Role = Role.RadioButton,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     val colors = FilterChipDefaults.filterChipColors(
         containerColor = Color.Transparent,

@@ -50,10 +50,7 @@ data class MonitorWatchProgress(
 }
 
 /** Combined watch + progress entry shown on the Monitor screen. */
-data class MonitorWatchItem(
-    val watch: MonitorWatch,
-    val progress: MonitorWatchProgress? = null,
-)
+data class MonitorWatchItem(val watch: MonitorWatch, val progress: MonitorWatchProgress? = null)
 
 /** Preset check intervals offered when adding or editing a Monitor watch. */
 object MonitorIntervals {

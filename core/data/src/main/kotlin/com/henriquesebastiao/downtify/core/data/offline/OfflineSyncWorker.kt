@@ -54,10 +54,7 @@ class OfflineSyncWorker @AssistedInject constructor(
                     handled += step.trackId
                     failed += step.trackId
                     consecutiveFailures++
-                    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-                        offline.setStopReason(DownloadStopReason.Failed)
-                        return if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
-                    }
+                    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) return stopAfterFailures()
                 }
 
                 OfflineRepository.Step.Done -> {
@@ -77,6 +74,11 @@ class OfflineSyncWorker @AssistedInject constructor(
             }
         }
         return Result.retry()
+    }
+
+    private fun stopAfterFailures(): Result {
+        offline.setStopReason(DownloadStopReason.Failed)
+        return if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
     }
 
     @Suppress("TooGenericExceptionCaught")

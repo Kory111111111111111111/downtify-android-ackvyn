@@ -2,6 +2,7 @@ package com.henriquesebastiao.downtify.core.network
 
 import com.henriquesebastiao.downtify.core.network.dto.AuthStatusDto
 import com.henriquesebastiao.downtify.core.network.dto.BlockArtistRequest
+import com.henriquesebastiao.downtify.core.network.dto.CreatePlaylistRequest
 import com.henriquesebastiao.downtify.core.network.dto.DiscoverArtistsDto
 import com.henriquesebastiao.downtify.core.network.dto.DiscoverCollectionsDto
 import com.henriquesebastiao.downtify.core.network.dto.DiscoverRequest
@@ -22,7 +23,6 @@ import com.henriquesebastiao.downtify.core.network.dto.MonitorWatchDto
 import com.henriquesebastiao.downtify.core.network.dto.PairRequest
 import com.henriquesebastiao.downtify.core.network.dto.PairResponse
 import com.henriquesebastiao.downtify.core.network.dto.PlaybackActivityRequest
-import com.henriquesebastiao.downtify.core.network.dto.CreatePlaylistRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistFavoriteRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistFavoriteResponse
@@ -43,6 +43,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -53,6 +54,8 @@ import retrofit2.http.Query
  * (`~/git/downtify/docs/mobile-client-contract.md`). Paths are relative so a
  * base URL with a path (a reverse proxy) works.
  */
+// Retrofit's mobile-contract facade deliberately keeps its related route declarations together.
+@Suppress("TooManyFunctions")
 interface DowntifyApi {
     @GET("api/server/info")
     suspend fun serverInfo(): ServerInfoDto
@@ -110,16 +113,16 @@ interface DowntifyApi {
     suspend fun reportPlayback(@Body body: PlaybackActivityRequest): Response<Unit>
 
     @POST("api/discover/listens")
-    suspend fun reportListen(@Body body: ListenRequest): Response<Unit>
+    suspend fun reportListen(
+        @Body body: ListenRequest,
+        @Header("Authorization") authorization: String? = null,
+    ): Response<Unit>
 
     /** Listening and library stats (`GET /api/stats?days=<7|30|365|0>&tz=<utc_offset_minutes>`). */
     @GET("api/stats")
-    suspend fun stats(
-        @Query("days") days: Int? = null,
-        @Query("tz") tzMinutes: Int? = null,
-    ): JsonObject
+    suspend fun stats(@Query("days") days: Int? = null, @Query("tz") tzMinutes: Int? = null): JsonObject
 
-    // Playlist Monitor (read routes work with paired Client tokens; write routes require User/Admin session or auth disabled).
+    // Monitor reads accept paired Client tokens; writes require User/Admin auth or auth disabled.
     @GET("api/monitor/playlists")
     suspend fun monitorWatches(): List<MonitorWatchDto>
 
@@ -130,10 +133,7 @@ interface DowntifyApi {
     suspend fun createMonitorWatch(@Body body: MonitorCreateRequest): MonitorWatchDto
 
     @retrofit2.http.PATCH("api/monitor/playlists/{id}")
-    suspend fun updateMonitorWatch(
-        @Path("id") id: Int,
-        @Body body: MonitorPatchRequest,
-    ): MonitorWatchDto
+    suspend fun updateMonitorWatch(@Path("id") id: Int, @Body body: MonitorPatchRequest): MonitorWatchDto
 
     @POST("api/monitor/playlists/{id}/check")
     suspend fun checkMonitorWatch(@Path("id") id: Int): MonitorCheckResponse

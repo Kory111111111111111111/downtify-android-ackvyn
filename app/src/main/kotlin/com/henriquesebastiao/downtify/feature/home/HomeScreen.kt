@@ -47,9 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -65,7 +62,6 @@ import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyLogo
-import com.henriquesebastiao.downtify.ui.common.SkeletonHome
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
@@ -81,34 +77,30 @@ import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
+import com.henriquesebastiao.downtify.ui.common.SkeletonHome
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun HomeRoute(
     onOpenMenu: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenRecent: (RecentContext) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onSeeAll: () -> Unit,
-    onOpenDiscover: () -> Unit,
-    onOpenPodcasts: () -> Unit,
-    onOpenSimilar: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HomeScreen(
         state,
-        onOpenSettings,
         onOpenRecent,
         onOpenAlbum,
         onSeeAll,
         viewModel::refresh,
         modifier,
-        onOpenDiscover,
-        onOpenPodcasts,
-        onOpenSimilar,
         onOpenMenu = onOpenMenu,
     )
 }
@@ -117,15 +109,11 @@ fun HomeRoute(
 @Composable
 fun HomeScreen(
     state: HomeUiState,
-    onOpenSettings: () -> Unit,
     onOpenRecent: (RecentContext) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onSeeAll: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenDiscover: () -> Unit = {},
-    onOpenPodcasts: () -> Unit = {},
-    onOpenSimilar: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
 ) {
     Scaffold(
@@ -250,89 +238,6 @@ fun HomeScreen(
     }
 }
 
-/**
- * The server's state: color, icon and words, as every status is shown. A line that wraps, not a
- * tag: "another server answers here" says what to do about it, and that must not be cut off.
- */
-@Composable
-private fun ServerStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val (icon, tint, text) = when (state.status) {
-        ServerStatus.Streaming ->
-            Triple(DowntifyIcons.Cloud, scheme.primary, stringResource(R.string.home_streaming_from, state.serverName))
-
-        ServerStatus.Syncing ->
-            Triple(DowntifyIcons.Refresh, scheme.primary, stringResource(R.string.home_syncing, state.serverName))
-
-        ServerStatus.Unreachable ->
-            Triple(DowntifyIcons.Offline, scheme.outline, stringResource(R.string.home_unreachable, state.serverName))
-
-        ServerStatus.DifferentServer ->
-            Triple(DowntifyIcons.Warning, scheme.error, stringResource(R.string.home_different_server))
-    }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
-    }
-}
-
-/** Where Discover, Podcasts and Similar live: the tabs stay as designed. */
-@Composable
-private fun Shortcuts(
-    showDiscover: Boolean,
-    showPodcasts: Boolean,
-    onOpenDiscover: () -> Unit,
-    onOpenPodcasts: () -> Unit,
-    onOpenSimilar: () -> Unit,
-) {
-    Column(
-        Modifier.padding(horizontal = Spacing.screen).padding(top = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        if (showDiscover) {
-            Shortcut(
-                icon = DowntifyIcons.Explore,
-                title = stringResource(R.string.home_shortcut_discover),
-                body = stringResource(R.string.home_shortcut_discover_body),
-                onClick = onOpenDiscover,
-            )
-        }
-        Shortcut(
-            icon = DowntifyIcons.Graphic,
-            title = stringResource(R.string.home_shortcut_similar),
-            body = stringResource(R.string.home_shortcut_similar_body),
-            onClick = onOpenSimilar,
-        )
-        if (showPodcasts) {
-            Shortcut(
-                icon = DowntifyIcons.Podcasts,
-                title = stringResource(R.string.home_shortcut_podcasts),
-                body = stringResource(R.string.home_shortcut_podcasts_body),
-                onClick = onOpenPodcasts,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Shortcut(icon: Int, title: String, body: String, onClick: () -> Unit) {
-    SectionCard(
-        icon = icon,
-        title = title,
-        onClick = onClick,
-        trailing = {
-            Icon(
-                painterResource(DowntifyIcons.ChevronRight),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 @Composable
 private fun HomeAccess(state: HomeUiState, onOpen: (RecentContext) -> Unit) {
     val playlists = state.favoritePlaylists.associateBy { it.name }
@@ -367,6 +272,7 @@ private fun JumpBackInShelf(
                     PlaybackContextType.Playlist -> playlists[entry.refId]?.let {
                         covers.playlist(it, entry.coverTrackId, 300)
                     } ?: covers.track(entry.coverTrackId, 300)
+
                     else -> covers.track(entry.coverTrackId, 300)
                 }
                 val icon = when (entry.type) {
@@ -444,61 +350,6 @@ private fun FavoritePlaylistsShelf(playlists: List<Playlist>, onOpen: (RecentCon
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun QuickAccessSection(
-    title: String,
-    entries: List<RecentContext>,
-    playlists: Map<String, Playlist>,
-    columns: Int,
-    onOpen: (RecentContext) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Column(
-        modifier.padding(horizontal = Spacing.screen, vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).semantics {
-                    heading()
-                },
-            )
-            TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.home_see_all)) }
-        }
-        entries.take(6).chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                row.forEach { entry -> QuickAccessTile(entry, playlists, onOpen, Modifier.weight(1f)) }
-                repeat(columns - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-    }
-    if (expanded) {
-        AlertDialog(
-            onDismissRequest = { expanded = false },
-            title = { Text(title) },
-            text = {
-                LazyColumn(
-                    Modifier.heightIn(max = 480.dp),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    items(entries) { entry ->
-                        QuickAccessTile(entry, playlists, {
-                            expanded = false
-                            onOpen(it)
-                        }, Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.action_close)) }
-            },
-        )
     }
 }
 
@@ -599,7 +450,6 @@ private fun HomePreview() {
     DowntifyTheme {
         HomeScreen(
             state = previewState,
-            onOpenSettings = {},
             onOpenRecent = {},
             onOpenAlbum = {},
             onSeeAll = {},
@@ -614,7 +464,6 @@ private fun HomeEmptyPreview() {
     DowntifyTheme {
         HomeScreen(
             state = HomeUiState(loading = false, serverName = "nas.local", libraryEmpty = true),
-            onOpenSettings = {},
             onOpenRecent = {},
             onOpenAlbum = {},
             onSeeAll = {},

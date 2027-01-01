@@ -20,6 +20,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import io.mockk.verifyOrder
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +88,23 @@ class OfflineRepositoryStorageTest {
         repository.reconcileSafely(state)
 
         assertTrue(repository.locationChange.value is OfflineLocationChange.Failed)
+    }
+
+    @Test
+    fun `unchanged plan does not repeat storage scans`() = runTest {
+        val repository = repository()
+        val state = OfflineState(
+            collections = emptyList(),
+            files = emptyMap(),
+            plan = com.henriquesebastiao.downtify.core.model.OfflinePlan.Empty,
+            limitBytes = 1,
+            wifiOnly = true,
+        )
+        repository.reconcileSafely(state)
+        repository.reconcileSafely(state)
+        verify(exactly = 1) { storage.sweep(any()) }
+        verify(exactly = 1) { storage.syncPlaylists(any()) }
+        verify(exactly = 0) { storage.usable(any(), any()) }
     }
 
     private fun mockWorkCancellation() {

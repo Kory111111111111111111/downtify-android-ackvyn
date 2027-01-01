@@ -1,21 +1,9 @@
 package com.henriquesebastiao.downtify.core.network
 
-import com.henriquesebastiao.downtify.core.network.dto.AuthStatusDto
 import com.henriquesebastiao.downtify.core.network.dto.BlockArtistRequest
 import com.henriquesebastiao.downtify.core.network.dto.DiscoverArtistsDto
 import com.henriquesebastiao.downtify.core.network.dto.DiscoverCollectionsDto
 import com.henriquesebastiao.downtify.core.network.dto.DiscoverRequest
-import com.henriquesebastiao.downtify.core.network.dto.LibraryPageDto
-import com.henriquesebastiao.downtify.core.network.dto.LikeRequest
-import com.henriquesebastiao.downtify.core.network.dto.LikeResponse
-import com.henriquesebastiao.downtify.core.network.dto.LikesDto
-import com.henriquesebastiao.downtify.core.network.dto.ListenRequest
-import com.henriquesebastiao.downtify.core.network.dto.LyricsDto
-import com.henriquesebastiao.downtify.core.network.dto.MeResponse
-import com.henriquesebastiao.downtify.core.network.dto.PairRequest
-import com.henriquesebastiao.downtify.core.network.dto.PairResponse
-import com.henriquesebastiao.downtify.core.network.dto.PlaybackActivityRequest
-import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodeDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodesDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastPlaybackRequest
@@ -24,7 +12,6 @@ import com.henriquesebastiao.downtify.core.network.dto.PodcastResolveResponse
 import com.henriquesebastiao.downtify.core.network.dto.PodcastShowDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastSubscribeRequest
 import com.henriquesebastiao.downtify.core.network.dto.PrefetchRequestDto
-import com.henriquesebastiao.downtify.core.network.dto.ServerInfoDto
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
@@ -41,6 +28,8 @@ import retrofit2.http.Query
  * requests, the download queue, podcasts and Discover. They aren't versioned like `/api/v1`
  * (the contract only says devices may use them), so what they answer is read leniently.
  */
+// Retrofit declarations mirror the existing web-client route contract, not implementation complexity.
+@Suppress("TooManyFunctions")
 interface WebApi {
     @GET("api/songs/search")
     suspend fun searchSongs(@Query("query") query: String): JsonArray

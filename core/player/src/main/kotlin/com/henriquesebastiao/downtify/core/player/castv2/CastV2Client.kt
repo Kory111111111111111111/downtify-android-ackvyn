@@ -3,8 +3,10 @@ package com.henriquesebastiao.downtify.core.player.castv2
 import android.annotation.SuppressLint
 import android.util.Log
 import java.io.IOException
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.security.SecureRandom
+import java.security.GeneralSecurityException
 import java.security.cert.X509Certificate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -52,18 +54,16 @@ internal data class CastV2SessionState(
  * Pure-Kotlin CastV2 TLS client speaking directly to a Chromecast / Nest receiver on port 8009
  * (or speaker group port) with zero Google Play Services dependency.
  */
-internal class CastV2Client(
-    private val scope: CoroutineScope,
-    private val onDisconnected: () -> Unit,
-) {
+internal class CastV2Client(private val scope: CoroutineScope, private val onDisconnected: () -> Unit) {
     private val senderId = "sender-${UUID.randomUUID().toString().take(8)}"
     private val requestIds = AtomicInteger(1)
     private val writeMutex = Mutex()
 
-    private var socket: SSLSocket? = null
+    @Volatile private var socket: SSLSocket? = null
     private var readerJob: Job? = null
     private var heartbeatJob: Job? = null
     private var launchDeferred: CompletableDeferred<String>? = null
+
     @Volatile private var lastPongMs: Long = 0L
 
     private val mutableState = MutableStateFlow(CastV2SessionState())
@@ -101,15 +101,27 @@ internal class CastV2Client(
         } catch (cancelled: CancellationException) {
             disconnect(notify = false)
             throw cancelled
-        } catch (error: Exception) {
-            Log.w(TAG, "CastV2 connect failed to ${device.name}: ${error.javaClass.simpleName}")
-            disconnect(notify = false)
-            mutableState.value = CastV2SessionState(
-                phase = CastV2ConnectionPhase.Disconnected,
-                error = error.message ?: "Could not connect to ${device.name}",
-            )
-            false
+        } catch (error: IOException) {
+            connectionFailed(device, error)
+        } catch (error: GeneralSecurityException) {
+            connectionFailed(device, error)
+        } catch (error: SecurityException) {
+            connectionFailed(device, error)
+        } catch (error: IllegalArgumentException) {
+            connectionFailed(device, error)
+        } catch (error: IllegalStateException) {
+            connectionFailed(device, error)
         }
+    }
+
+    private fun connectionFailed(device: CastV2Device, error: Exception): Boolean {
+        Log.w(TAG, "CastV2 connect failed to ${device.name}: ${error.javaClass.simpleName}")
+        disconnect(notify = false)
+        mutableState.value = CastV2SessionState(
+            phase = CastV2ConnectionPhase.Disconnected,
+            error = error.message ?: "Could not connect to ${device.name}",
+        )
+        return false
     }
 
     fun disconnect(stopReceiverApp: Boolean = true, notify: Boolean = true) {
@@ -243,7 +255,7 @@ internal class CastV2Client(
                 val input = activeSocket.inputStream
                 while (isActive && socket === activeSocket) {
                     val message = CastV2Framing.readFrame(input)
-                    handleIncoming(message)
+                    if (socket === activeSocket) handleIncoming(message)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -277,6 +289,7 @@ internal class CastV2Client(
     }
 
     private fun handleIncoming(message: CastV2Message) {
+        if (!CastV2Peer.accepts(message, senderId, mutableState.value.transportId)) return
         val payload = message.payloadUtf8 ?: return
         when (message.namespace) {
             CastV2Protocol.NS_HEARTBEAT -> {
@@ -291,37 +304,9 @@ internal class CastV2Client(
                     }
                 }
             }
-            CastV2Protocol.NS_RECEIVER -> {
-                CastV2Protocol.parseReceiverStatus(payload)?.let { status ->
-                    mutableState.update {
-                        it.copy(
-                            transportId = status.transportId ?: it.transportId,
-                            appSessionId = status.sessionId ?: it.appSessionId,
-                            volume = status.volumeLevel,
-                            muted = status.muted,
-                        )
-                    }
-                    if (status.appId == CastV2Protocol.DEFAULT_MEDIA_RECEIVER_APP_ID && status.transportId != null) {
-                        launchDeferred?.complete(status.transportId)
-                    }
-                }
-            }
-            CastV2Protocol.NS_MEDIA -> {
-                CastV2Protocol.parseMediaStatus(payload)?.let { media ->
-                    mutableState.update { current ->
-                        current.copy(
-                            mediaSessionId = media.mediaSessionId,
-                            playerState = media.playerState,
-                            idleReason = media.idleReason,
-                            currentTimeSec = media.currentTimeSec,
-                            durationSec = media.durationSec ?: current.durationSec,
-                            currentItemId = media.currentItemId ?: current.currentItemId,
-                            itemIds = if (media.itemIds.isNotEmpty()) media.itemIds else current.itemIds,
-                            statusTimestampMs = System.currentTimeMillis(),
-                        )
-                    }
-                }
-            }
+
+            CastV2Protocol.NS_RECEIVER -> handleReceiverStatus(payload)
+            CastV2Protocol.NS_MEDIA -> handleMediaStatus(payload)
             CastV2Protocol.NS_CONNECTION -> {
                 if (CastV2Protocol.parseMessageType(payload) == "CLOSE" &&
                     message.sourceId == mutableState.value.transportId
@@ -332,14 +317,54 @@ internal class CastV2Client(
         }
     }
 
+    private fun handleReceiverStatus(payload: String) {
+    CastV2Protocol.parseReceiverStatus(payload)?.let { status ->
+        mutableState.update {
+            it.copy(
+                transportId = status.transportId ?: it.transportId,
+                appSessionId = status.sessionId ?: it.appSessionId,
+                volume = status.volumeLevel,
+                muted = status.muted,
+            )
+        }
+        if (status.appId == CastV2Protocol.DEFAULT_MEDIA_RECEIVER_APP_ID && status.transportId != null) {
+            launchDeferred?.complete(status.transportId)
+        }
+    }
+    }
+
+    private fun handleMediaStatus(payload: String) {
+    CastV2Protocol.parseMediaStatus(payload)?.let { media ->
+        mutableState.update { current ->
+            current.copy(
+                mediaSessionId = media.mediaSessionId,
+                playerState = media.playerState,
+                idleReason = media.idleReason,
+                currentTimeSec = media.currentTimeSec,
+                durationSec = media.durationSec ?: current.durationSec,
+                currentItemId = media.currentItemId ?: current.currentItemId,
+                itemIds = if (media.itemIds.isNotEmpty()) media.itemIds else current.itemIds,
+                statusTimestampMs = System.currentTimeMillis(),
+            )
+        }
+    }
+    }
+
     private fun openTlsSocket(host: String, port: Int): SSLSocket {
+        val address = InetAddress.getAllByName(host).firstOrNull(CastV2Peer::isLanAddress)
+            ?: throw IOException("Cast receiver must be on the local network")
         val sslContext = SSLContext.getInstance("TLS")
         sslContext.init(null, arrayOf(LanCastTrustManager), SecureRandom())
         val sslSocket = sslContext.socketFactory.createSocket() as SSLSocket
-        sslSocket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-        sslSocket.soTimeout = SOCKET_READ_TIMEOUT_MS
-        sslSocket.startHandshake()
-        return sslSocket
+        try {
+            sslSocket.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
+            sslSocket.soTimeout = SOCKET_READ_TIMEOUT_MS
+            sslSocket.startHandshake()
+            return sslSocket
+        } catch (error: IOException) {
+            runCatching { sslSocket.close() }
+            throw error
+        }
     }
 
     private fun nextRequestId(): Int = requestIds.getAndIncrement()

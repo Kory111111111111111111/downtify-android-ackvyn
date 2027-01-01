@@ -60,13 +60,18 @@ class SignedUrlRepository @Inject constructor(private val sessions: SessionStore
     ): ServerResult<SignedUrls> {
         if (sessions.current != session || answer.urls.size != items.size ||
             answer.expiresAt <= System.currentTimeMillis() / MILLIS_PER_SECOND
-        ) return ServerResult.Failed(null)
+        ) {
+            return ServerResult.Failed(null)
+        }
         val urls = items.zip(answer.urls).map { (item, signed) ->
             validateUrl(base, item, signed, session.deviceId, session.token, answer.expiresAt)
                 ?: return ServerResult.Failed(null)
         }
-        return if (sessions.current != session) ServerResult.Failed(null)
-        else ServerResult.Ok(SignedUrls(urls, answer.expiresAt))
+        return if (sessions.current != session) {
+            ServerResult.Failed(null)
+        } else {
+            ServerResult.Ok(SignedUrls(urls, answer.expiresAt))
+        }
     }
 
     private fun validBase(base: HttpUrl): Boolean =
@@ -108,11 +113,10 @@ class SignedUrlRepository @Inject constructor(private val sessions: SessionStore
             name.contains(token) || url.queryParameter(name)?.contains(token) == true
         }
 
-    private fun validItem(item: SignableUrl): Boolean =
-        SIGNABLE_PREFIXES.any(item.path::startsWith) &&
-            !item.path.contains("..") && !item.path.contains('\\') &&
-            item.path.none { it.isISOControl() } &&
-            item.params.keys.none { it in SIGNATURE_PARAMS }
+    private fun validItem(item: SignableUrl): Boolean = SIGNABLE_PREFIXES.any(item.path::startsWith) &&
+        !item.path.contains("..") && !item.path.contains('\\') &&
+        item.path.none { it.isISOControl() } &&
+        item.params.keys.none { it in SIGNATURE_PARAMS }
 
     private companion object {
         const val DEFAULT_TTL = 3600

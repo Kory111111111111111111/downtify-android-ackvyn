@@ -38,10 +38,10 @@ internal class EpisodeProgressTracker(
         follow()
     }
 
-    fun stop() {
+    fun stop(finalSaveScope: CoroutineScope = scope) {
         player.removeListener(this)
         ticker?.cancel()
-        save(ended = false)
+        save(ended = false, saveScope = finalSaveScope)
     }
 
     override fun onEvents(player: Player, events: Player.Events) {
@@ -106,7 +106,7 @@ internal class EpisodeProgressTracker(
             ?: 0
     }
 
-    private fun save(ended: Boolean) {
+    private fun save(ended: Boolean, saveScope: CoroutineScope = scope) {
         val id = episodeId ?: return
         remember()
         send(
@@ -119,11 +119,12 @@ internal class EpisodeProgressTracker(
             } else {
                 PodcastProgress.toSave(positionSeconds, durationSeconds)
             },
+            saveScope,
         )
     }
 
-    private fun send(id: Long, progress: EpisodeProgress) {
-        scope.launch { podcasts.saveProgress(id, progress) }
+    private fun send(id: Long, progress: EpisodeProgress, saveScope: CoroutineScope = scope) {
+        saveScope.launch { podcasts.saveProgress(id, progress) }
     }
 
     private companion object {

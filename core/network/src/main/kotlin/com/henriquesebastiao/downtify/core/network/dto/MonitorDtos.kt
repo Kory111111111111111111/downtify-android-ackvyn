@@ -39,9 +39,7 @@ data class MonitorWatchDto(
 }
 
 @Serializable
-data class MonitorProgressDto(
-    val watches: List<MonitorWatchProgressDto> = emptyList(),
-)
+data class MonitorProgressDto(val watches: List<MonitorWatchProgressDto> = emptyList())
 
 @Serializable
 data class MonitorWatchProgressDto(
@@ -67,10 +65,7 @@ data class MonitorWatchProgressDto(
 }
 
 @Serializable
-data class MonitorCreateRequest(
-    val url: String,
-    @SerialName("interval_minutes") val intervalMinutes: Int = 60,
-)
+data class MonitorCreateRequest(val url: String, @SerialName("interval_minutes") val intervalMinutes: Int = 60)
 
 @Serializable
 data class MonitorPatchRequest(
@@ -79,11 +74,7 @@ data class MonitorPatchRequest(
 )
 
 @Serializable
-data class MonitorCheckResponse(
-    val downloaded: Int = 0,
-)
+data class MonitorCheckResponse(val downloaded: Int = 0)
 
 @Serializable
-data class MonitorDeleteResponse(
-    val deleted: Boolean = false,
-)
+data class MonitorDeleteResponse(val deleted: Boolean = false)

@@ -42,7 +42,6 @@ class CollectionScreenTest {
             DowntifyTheme {
                 CollectionScreen(
                     state = state,
-                    onBack = {},
                     onArtist = {},
                     onPlay = onPlay,
                     onPlayOrPause = onPlayOrPause,

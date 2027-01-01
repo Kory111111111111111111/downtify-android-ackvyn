@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.ServerResult
 import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
+import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.data.monitor.MonitorRepository
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
-import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.model.Album
 import com.henriquesebastiao.downtify.core.model.Artist
 import com.henriquesebastiao.downtify.core.model.CatalogLinks
@@ -250,6 +250,7 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = monitor.create(url = url, intervalMinutes = 60)) {
                 is ServerResult.Ok -> messageChannel.send(SearchMessage.MonitorAdded)
+
                 is ServerResult.Failed -> messageChannel.send(
                     if (result.status == 401 || result.status == 403) {
                         SearchMessage.MonitorWebSessionRequired
@@ -257,6 +258,7 @@ class SearchViewModel @Inject constructor(
                         SearchMessage.MonitorFailed
                     },
                 )
+
                 ServerResult.Unreachable -> messageChannel.send(SearchMessage.MonitorFailed)
             }
         }

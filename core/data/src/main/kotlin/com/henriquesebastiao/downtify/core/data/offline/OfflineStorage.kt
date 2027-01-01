@@ -15,6 +15,7 @@ data class OfflinePlaylist(val title: String, val key: String, val tracks: List<
 
 @Singleton
 class OfflineStorage @Inject constructor(@ApplicationContext private val context: Context) {
+    @Volatile
     private var backend: OfflineBackend = FileOfflineBackend(
         defaultDirectory(context),
         onChanged = { file ->
@@ -30,21 +31,23 @@ class OfflineStorage @Inject constructor(@ApplicationContext private val context
     @Synchronized
     fun part(trackId: String): OfflineTarget = backend.target(OfflinePaths.part(trackId))
 
-    @Synchronized
     fun audio(path: String): OfflineAudio? = backend.audio(path)
 
     fun open(audio: OfflineAudio): InputStream = backend.open(audio)
 
-    @Synchronized
-    fun usable(path: String, bytes: Long): Boolean {
-        val audio = audio(path) ?: return false
-        if (audio.bytes != bytes || bytes <= 0) return false
+    fun usable(path: String, bytes: Long): Boolean = audioIfUsable(path, bytes) != null
+
+    fun audioIfUsable(path: String, bytes: Long): OfflineAudio? {
+        // Read one published backend without waiting for directory sweeps/playlist writes.
+        val current = backend
+        val audio = current.audio(path) ?: return null
+        if (audio.bytes != bytes || bytes <= 0) return null
         return try {
             val prefix = ByteArray(PREFIX_BYTES)
-            val count = open(audio).use { input -> input.read(prefix) }
-            count > 0 && prefix.take(count).any { it != 0.toByte() }
+            val count = current.open(audio).use { input -> input.read(prefix) }
+            audio.takeIf { count > 0 && prefix.take(count).any { it != 0.toByte() } }
         } catch (_: IOException) {
-            false
+            null
         }
     }
 

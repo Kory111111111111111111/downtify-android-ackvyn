@@ -68,11 +68,7 @@ import com.henriquesebastiao.downtify.ui.common.WebSessionLoginDialog
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
-fun MonitorRoute(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: MonitorViewModel = hiltViewModel(),
-) {
+fun MonitorRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: MonitorViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     MonitorScreen(
         state = state,
@@ -424,10 +420,7 @@ private fun WatchCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddWatchDialog(
-    onAdd: (String, Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun AddWatchDialog(onAdd: (String, Int) -> Unit, onDismiss: () -> Unit) {
     var url by remember { mutableStateOf("") }
     var intervalMinutes by remember { mutableIntStateOf(60) }
     AlertDialog(
@@ -476,12 +469,7 @@ private fun AddWatchDialog(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditIntervalDialog(
-    name: String,
-    currentMinutes: Int,
-    onSave: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun EditIntervalDialog(name: String, currentMinutes: Int, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
     var selected by remember { mutableIntStateOf(currentMinutes) }
     AlertDialog(
         onDismissRequest = onDismiss,

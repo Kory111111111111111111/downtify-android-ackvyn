@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.player
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -35,34 +36,28 @@ import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import com.henriquesebastiao.downtify.ui.common.LocalShowPlaybackDetails
-import com.henriquesebastiao.downtify.ui.common.LocalVinylWearEnabled
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.random.Random
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +70,6 @@ import androidx.media3.cast.rememberMediaRouteButtonState
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.settings.PlayerArtworkStyle
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
-import com.henriquesebastiao.downtify.ui.common.LocalPlayerArtworkStyle
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
@@ -108,8 +102,14 @@ import com.henriquesebastiao.downtify.core.player.PlayerState
 import com.henriquesebastiao.downtify.core.player.PlayingEpisode
 import com.henriquesebastiao.downtify.core.player.RepeatMode
 import com.henriquesebastiao.downtify.core.player.castv2.ActiveCastBackend
+import com.henriquesebastiao.downtify.ui.common.LocalPlayerArtworkStyle
+import com.henriquesebastiao.downtify.ui.common.LocalShowPlaybackDetails
+import com.henriquesebastiao.downtify.ui.common.LocalVinylWearEnabled
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
 import kotlinx.coroutines.launch
 
 /** Everything Now Playing can ask for. */
@@ -188,8 +188,6 @@ fun NowPlayingScreen(
                     verticalArrangement = Arrangement.spacedBy(if (compact) Spacing.sm else Spacing.md),
                 ) {
                     Header(
-                        context = state.context,
-                        episode = episode,
                         actions = actions,
                         lyrics = episode == null && (stream == null || hasLibraryCopy),
                         queue = episode == null,
@@ -198,7 +196,8 @@ fun NowPlayingScreen(
                     )
                     // The cover takes whatever the rest leaves, square; horizontal swipe skips tracks.
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        val trackKey = track?.id ?: stream?.videoId ?: episode?.let { "ep:${it.episodeId}" } ?: coverUrl.orEmpty()
+                        val trackKey =
+                            track?.id ?: stream?.videoId ?: episode?.let { "ep:${it.episodeId}" } ?: coverUrl.orEmpty()
                         SwipeableCover(
                             coverUrl = coverUrl,
                             trackKey = trackKey,
@@ -255,8 +254,6 @@ fun NowPlayingScreen(
  */
 @Composable
 private fun Header(
-    context: PlaybackContext?,
-    episode: PlayingEpisode?,
     actions: NowPlayingActions,
     lyrics: Boolean,
     queue: Boolean,
@@ -578,14 +575,6 @@ private fun SourceLines(state: PlayerState, track: Track?, serverName: String) {
     }
 }
 
-/** "Playing from album" and the like; nothing for the whole library (or search results). */
-private fun playingFromLabel(type: PlaybackContextType): Int? = when (type) {
-    PlaybackContextType.Album -> R.string.player_playing_from_album
-    PlaybackContextType.Artist -> R.string.player_playing_from_artist
-    PlaybackContextType.Playlist, PlaybackContextType.Liked -> R.string.player_playing_from_playlist
-    PlaybackContextType.Songs -> null
-}
-
 @Composable
 private fun sourceLine(server: String, quality: StreamQuality?, fromPhone: Boolean): String = when {
     fromPhone -> stringResource(R.string.player_source_this_phone)
@@ -815,7 +804,10 @@ private fun JukeboxVinylRecord(
                     drawLine(
                         color = Color.White.copy(alpha = 0.045f + wear * 0.09f),
                         start = Offset(center.x + startR * cos(s.angle), center.y + startR * sin(s.angle)),
-                        end = Offset(center.x + endR * cos(s.angle + s.drift), center.y + endR * sin(s.angle + s.drift)),
+                        end = Offset(
+                            center.x + endR * cos(s.angle + s.drift),
+                            center.y + endR * sin(s.angle + s.drift),
+                        ),
                         strokeWidth = 1f,
                     )
                 }

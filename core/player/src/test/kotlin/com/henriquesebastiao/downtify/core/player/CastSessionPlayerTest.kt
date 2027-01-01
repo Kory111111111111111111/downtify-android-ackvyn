@@ -138,4 +138,146 @@ class CastSessionPlayerTest {
         assertEquals(0, player.pendingState?.snapshot?.index)
         assertEquals(12_000L, player.pendingState?.snapshot?.positionMs)
     }
+
+    private fun remoteQueue(
+        index: Int = 1,
+        logicalIndexOf: (Int) -> Int? = { it },
+        ids: List<String> = listOf("a", "b", "c", "d"),
+    ): Pair<CastSessionPlayer, Player> {
+        val backing = delegate(count = 4, playWhenReady = true)
+        val existing = CastPlaybackState(
+            com.henriquesebastiao.downtify.core.model.PlaybackSnapshot(
+                items = ids.map { MediaItems.saved(item(it)) },
+                index = index,
+                positionMs = 12_000L,
+            ),
+            playWhenReady = true,
+        )
+        return CastSessionPlayer(
+            backing,
+            { true },
+            { false },
+            { existing },
+            { _, _ -> null },
+            {},
+            logicalIndexOf,
+        ) to backing
+    }
+
+    @Test fun `remote queue mutations retain the playing entry and never reach receiver directly`() {
+        val (player, backing) = remoteQueue()
+        player.moveMediaItem(0, 3)
+        assertEquals(listOf("b", "c", "d", "a"), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(0, player.pendingState?.snapshot?.index)
+        assertEquals(12_000L, player.pendingState?.snapshot?.positionMs)
+        player.removeMediaItems(1, 3)
+        assertEquals(listOf("b", "a"), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(12_000L, player.pendingState?.snapshot?.positionMs)
+        verify(exactly = 0) { backing.moveMediaItems(any(), any(), any()) }
+        verify(exactly = 0) { backing.removeMediaItems(any(), any()) }
+    }
+
+    @Test fun `removing playing item advances to successor at zero`() {
+        val (player, _) = remoteQueue()
+        player.removeMediaItem(1)
+        assertEquals(listOf("a", "c", "d"), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(1, player.pendingState?.snapshot?.index)
+        assertEquals(0L, player.pendingState?.snapshot?.positionMs)
+    }
+
+    @Test fun `replacing current item plays replacement without forwarding unsigned uri`() {
+        val (player, backing) = remoteQueue()
+        player.replaceMediaItem(1, item("replacement"))
+        assertEquals(listOf("a", "replacement", "c", "d"), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(1, player.pendingState?.snapshot?.index)
+        assertEquals(0L, player.pendingState?.snapshot?.positionMs)
+        verify(exactly = 0) { backing.replaceMediaItems(any(), any(), any()) }
+    }
+
+    @Test fun `clear publishes an empty logical queue for cancellation and restoration`() {
+        val (player, backing) = remoteQueue()
+        player.clearMediaItems()
+        assertEquals(emptyList<String>(), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(false, player.pendingState?.playWhenReady)
+        verify(exactly = 0) { backing.clearMediaItems() }
+    }
+
+    @Test fun `receiver index maps into full logical queue before mutation`() {
+        val (player, _) = remoteQueue(index = 2, logicalIndexOf = { it + 2 })
+        player.removeMediaItem(0)
+        assertEquals(listOf("a", "b", "d"), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(2, player.pendingState?.snapshot?.index)
+        assertEquals(0L, player.pendingState?.snapshot?.positionMs)
+    }
+
+    @Test fun `batched window removals keep their logical offset while signing is pending`() {
+        val (player, _) = remoteQueue(index = 1, logicalIndexOf = { it + 2 })
+        player.removeMediaItem(1)
+        player.removeMediaItem(0)
+        assertEquals(listOf("a", "b"), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(1, player.pendingState?.snapshot?.index)
+        assertEquals(12_000L, player.pendingState?.snapshot?.positionMs)
+    }
+    @Test fun `sequential removals use controller masked coordinates while signing`() {
+        val (player, backing) = remoteQueue(index = 1, logicalIndexOf = { it + 2 })
+        // MediaController masks its timeline synchronously: after removing window slot zero,
+        // the next visible row is also slot zero, not its old receiver index one.
+        player.removeMediaItem(0)
+        player.removeMediaItem(0)
+        assertEquals(listOf("a", "b"), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(1, player.pendingState?.snapshot?.index)
+        assertEquals(12_000L, player.pendingState?.snapshot?.positionMs)
+        verify(exactly = 0) { backing.removeMediaItems(any(), any()) }
+    }
+
+    @Test fun `duplicate track occurrences retain the actual playing entry`() {
+        val (player, _) = remoteQueue(index = 2, ids = listOf("same", "b", "same", "d"))
+        player.removeMediaItem(0)
+        player.removeMediaItem(0)
+        assertEquals(listOf("same", "d"), player.pendingState?.snapshot?.items?.map { it.mediaId })
+        assertEquals(0, player.pendingState?.snapshot?.index)
+        assertEquals(12_000L, player.pendingState?.snapshot?.positionMs)
+    }
+
+
+    @Test fun `settled remote shuffle toggles update logical state and notify session listeners`() {
+        val (player, backing) = remoteQueue(index = 1)
+        val observed = mutableListOf<Boolean>()
+        val listener = object : Player.Listener {
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                observed += shuffleModeEnabled
+            }
+        }
+        player.addListener(listener)
+        assertEquals(true, player.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE))
+        player.shuffleModeEnabled = true
+        val pending = checkNotNull(player.pendingState)
+        assertEquals(true, pending.snapshot.shuffle)
+        assertEquals(1, pending.snapshot.shuffleOrder.first())
+        assertEquals(pending.snapshot.items.indices.toSet(), pending.snapshot.shuffleOrder.toSet())
+        assertEquals(true, player.shuffleModeEnabled)
+        player.shuffleModeEnabled = false
+        assertEquals(false, player.pendingState?.snapshot?.shuffle)
+        assertEquals(false, player.shuffleModeEnabled)
+        assertEquals(listOf(true, false), observed)
+        verify(exactly = 0) { backing.shuffleModeEnabled = any() }
+    }
+
+    @Test fun `local reshuffle regenerates order when turning shuffle back on`() {
+        val backing = delegate(playWhenReady = true)
+        var reshuffles = 0
+        val player = CastSessionPlayer(
+            player = backing,
+            isRemoteActive = { false },
+            isLoading = { false },
+            currentLogicalState = { null },
+            remoteIndexIfLoaded = { _, _ -> null },
+            onPendingQueue = {},
+            onLocalReshuffle = { reshuffles++ },
+        )
+        player.shuffleModeEnabled = true
+        player.shuffleModeEnabled = false
+        player.shuffleModeEnabled = true
+        assertEquals(2, reshuffles)
+    }
 }

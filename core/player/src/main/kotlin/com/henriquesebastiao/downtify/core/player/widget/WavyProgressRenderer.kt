@@ -78,7 +78,21 @@ internal object WavyProgressRenderer {
         val activeEnd = if (fraction >= 1f) endX else (splitX - halfGap - strokePx / 2f).coerceAtLeast(startX)
         if (fraction > 0f && activeEnd > startX + 0.5f) {
             if (amplitudePx > 0.5f) {
-                val path = Path()
+                val path = wavePath(startX, activeEnd, centerY, amplitudePx, wavelengthPx, scale, phaseRad)
+                canvas.drawPath(path, activePaint)
+            } else {
+                canvas.drawLine(startX, centerY, activeEnd, centerY, activePaint)
+            }
+        }
+
+        return bitmap
+    }
+
+    private fun wavePath(
+        startX: Float, activeEnd: Float, centerY: Float, amplitudePx: Float,
+        wavelengthPx: Float, scale: Float, phaseRad: Float,
+    ): Path {
+        val path = Path()
                 val twoPiOverLambda = (2.0 * PI / wavelengthPx).toFloat()
                 val step = 2f.coerceAtLeast(scale * 0.75f)
                 var x = startX
@@ -89,13 +103,7 @@ internal object WavyProgressRenderer {
                     val y = centerY + amplitudePx * sin((x - startX) * twoPiOverLambda + phaseRad)
                     path.lineTo(x, y)
                 }
-                canvas.drawPath(path, activePaint)
-            } else {
-                canvas.drawLine(startX, centerY, activeEnd, centerY, activePaint)
-            }
-        }
-
-        return bitmap
+        return path
     }
 
     private const val MIN_WIDTH_PX = 48

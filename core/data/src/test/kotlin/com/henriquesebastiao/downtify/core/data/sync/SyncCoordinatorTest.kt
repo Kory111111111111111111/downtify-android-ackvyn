@@ -31,6 +31,40 @@ class SyncCoordinatorTest {
     private val session = Session("http://localhost", "server", "Test", "device", "test-token")
 
     @Test
+    fun `initial malformed user payload retries`() = runTest {
+        var attempts = 0
+        coEvery { server.refresh() } coAnswers {
+            if (++attempts == 1) throw kotlinx.serialization.SerializationException("bad user")
+            ConnectionState.Connected
+        }
+        coEvery { library.sync(any()) } returns true
+        every { live.events(any(), any()) } returns flow { awaitCancellation() }
+        val coordinator = SyncCoordinator(server, library, listens, settings, live, queue, backgroundScope)
+        backgroundScope.launch { coordinator.maintainSession(session) }
+        runCurrent()
+        coVerify(exactly = 0) { library.sync(false) }
+        advanceTimeBy(2_000)
+        runCurrent()
+        coVerify(exactly = 2) { server.refresh() }
+        coVerify(exactly = 1) { library.sync(false) }
+    }
+
+    @Test
+    fun `bad queue payload reconnects`() = runTest {
+        coEvery { server.refresh() } returns ConnectionState.Connected
+        coEvery { library.sync(any()) } returns true
+        coEvery { queue.refresh() } throws kotlinx.serialization.SerializationException("bad queue")
+        every { live.events(any(), any()) } returns flow { emit(LiveEvent.Connected) }
+        val coordinator = SyncCoordinator(server, library, listens, settings, live, queue, backgroundScope)
+        backgroundScope.launch { coordinator.whilePaired(session) }
+        runCurrent()
+        advanceTimeBy(2_000)
+        runCurrent()
+        coVerify(exactly = 2) { queue.refresh() }
+        coVerify(exactly = 2) { library.sync(false) }
+    }
+
+    @Test
     fun `first websocket connection recovers a failed initial probe`() = runTest {
         coEvery { server.refresh() } returns ConnectionState.Unreachable
         coEvery { library.sync(any()) } returns true

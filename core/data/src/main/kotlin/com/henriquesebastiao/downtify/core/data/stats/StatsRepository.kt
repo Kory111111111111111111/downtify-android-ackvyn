@@ -13,10 +13,7 @@ import javax.inject.Singleton
 
 /** Listening and library statistics (`GET /api/stats`). */
 @Singleton
-class StatsRepository @Inject constructor(
-    private val sessions: SessionStore,
-    private val apis: ApiFactory,
-) {
+class StatsRepository @Inject constructor(private val sessions: SessionStore, private val apis: ApiFactory) {
     suspend fun load(period: StatsPeriod = StatsPeriod.Month): ServerResult<ListeningStats> =
         callDowntifyApi(sessions, apis, patient = true) { api ->
             val tzMinutes = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000

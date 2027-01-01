@@ -13,6 +13,7 @@ import com.henriquesebastiao.downtify.core.network.PairingClient
 import com.henriquesebastiao.downtify.core.network.ServerProbe
 import com.henriquesebastiao.downtify.core.network.discovery.DiscoveredServer
 import com.henriquesebastiao.downtify.core.network.discovery.ServerDiscovery
+import com.henriquesebastiao.downtify.core.network.session.ClientCertificateManager
 import com.henriquesebastiao.downtify.core.network.session.SignOutReason
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -85,8 +86,11 @@ data class ConnectUiState(
 }
 
 @HiltViewModel
-class ConnectViewModel @Inject constructor(private val server: ServerRepository, discovery: ServerDiscovery) :
-    ViewModel() {
+class ConnectViewModel @Inject constructor(
+    private val server: ServerRepository,
+    discovery: ServerDiscovery,
+    private val certificates: ClientCertificateManager,
+) : ViewModel() {
 
     private val form = MutableStateFlow(ConnectUiState())
 
@@ -159,6 +163,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     /** Checks the address with `GET /api/server/info`, then asks for a password, or a code when it can't take one. */
     fun connect() {
         val input = address
+        certificates.allowPairingHost(ServerAddress.normalize(input))
         form.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             val error = when (val result = server.probe(input)) {
@@ -231,6 +236,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     }
 
     fun backToAddress() {
+        certificates.allowPairingHost(null)
         code = ""
         password = ""
         form.update { it.copy(step = ConnectStep.Address, error = null) }
@@ -245,17 +251,18 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
      * is the one the code is for, then pair.
      */
     fun onPairingPayload(payload: PairingPayload) {
-        address = payload.baseUrl
+        onAddressChange(payload.baseUrl)
         code = payload.code
-        form.update { it.copy(scanning = false, busy = true, error = null) }
+        form.update { it.copy(step = ConnectStep.Address, scanning = false, busy = true, error = null) }
         viewModelScope.launch {
             when (val result = server.check(payload.baseUrl)) {
                 is ServerProbe.Result.Found -> {
                     if (result.info.serverId != payload.serverId) {
                         form.update { it.copy(busy = false, error = ConnectError.OtherServer) }
                     } else {
-                        form.update { it.copy(step = ConnectStep.Pair(result.baseUrl, result.info)) }
-                        pairWith(result.baseUrl, result.info, payload.code)
+                        // External links may prepare the form, but only the user's Pair action
+                        // may replace a session (and its server-owned local data).
+                        form.update { it.copy(busy = false, step = ConnectStep.Pair(result.baseUrl, result.info)) }
                     }
                 }
 
@@ -334,6 +341,11 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
             }
             form.update { if (it.error is ConnectError.TooManyAttempts) it.copy(error = null) else it }
         }
+    }
+
+    override fun onCleared() {
+        certificates.allowPairingHost(null)
+        super.onCleared()
     }
 
     private companion object {

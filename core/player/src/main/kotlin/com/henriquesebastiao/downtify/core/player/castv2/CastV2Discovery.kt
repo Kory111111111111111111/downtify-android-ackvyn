@@ -158,9 +158,10 @@ class CastV2Discovery @Inject constructor(@ApplicationContext private val contex
     @Suppress("DEPRECATION")
     private fun pickAddress(info: NsdServiceInfo): InetAddress? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            info.hostAddresses.firstOrNull { it is Inet4Address } ?: info.hostAddresses.firstOrNull()
+            val localAddresses = info.hostAddresses.filter(CastV2Peer::isLanAddress)
+            localAddresses.firstOrNull { it is Inet4Address } ?: localAddresses.firstOrNull()
         } else {
-            info.host
+            info.host?.takeIf(CastV2Peer::isLanAddress)
         }
 
     private companion object {

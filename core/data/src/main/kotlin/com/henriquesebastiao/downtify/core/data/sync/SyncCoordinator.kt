@@ -17,6 +17,7 @@ import com.henriquesebastiao.downtify.core.network.session.Session
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.min
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -58,24 +59,35 @@ class SyncCoordinator @Inject constructor(
         mediaServiceActive.value = active
     }
 
+    @Suppress("TooGenericExceptionCaught")
     fun start() {
         if (started) return
         started = true
         scope.launch {
-            withContext(Dispatchers.IO) { server.ensureLoaded() }
-            withContext(Dispatchers.Main) {
-                syncVisibility(
-                    ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map {
-                        it.isAtLeast(Lifecycle.State.STARTED)
-                    },
-                    mediaServiceActive,
-                ).collectLatest { active ->
-                    if (active) {
-                        server.session.distinctUntilChangedBy { it?.token }.collectLatest { session ->
-                            if (session != null) withContext(Dispatchers.Default) { whilePaired(session) }
+            var attempt = 0
+            while (isActive) {
+                try {
+                    withContext(Dispatchers.IO) { server.ensureLoaded() }
+                    withContext(Dispatchers.Main) {
+                        syncVisibility(
+                            ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map {
+                                it.isAtLeast(Lifecycle.State.STARTED)
+                            },
+                            mediaServiceActive,
+                        ).collectLatest { active ->
+                            if (active) {
+                                server.session.distinctUntilChangedBy { it?.token }.collectLatest { session ->
+                                    if (session != null) withContext(Dispatchers.Default) { maintainSession(session) }
+                                }
+                            }
                         }
                     }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not start sync; retrying", error)
                 }
+                delay(backoffMillis(attempt++))
             }
         }
     }
@@ -83,6 +95,22 @@ class SyncCoordinator @Inject constructor(
     /** Syncs as soon as possible ([refresh]: rescan the server's folder first). */
     fun requestSync(refresh: Boolean = false) {
         syncRequests.request(refresh)
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    internal suspend fun maintainSession(session: Session) = coroutineScope {
+        var attempt = 0
+        while (isActive) {
+            try {
+                whilePaired(session)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Session sync interrupted; retrying", error)
+                server.markUnreachable()
+            }
+            delay(backoffMillis(attempt++))
+        }
     }
 
     internal suspend fun whilePaired(session: Session) = coroutineScope {
@@ -99,6 +127,7 @@ class SyncCoordinator @Inject constructor(
         holdWebSocket(session, initialSyncRequested = state == ConnectionState.Connected)
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun holdWebSocket(session: Session, initialSyncRequested: Boolean) = coroutineScope {
         val clientId = settings.clientId()
         var attempt = 0
@@ -125,8 +154,12 @@ class SyncCoordinator @Inject constructor(
                             if (serverQueue.onEvent(event)) serverQueue.refresh()
                     }
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (e: LiveUpdatesClosed) {
                 Log.d(TAG, "WebSocket closed", e)
+            } catch (error: Exception) {
+                Log.w(TAG, "Live update failed; reconnecting", error)
             }
             delay(backoffMillis(attempt++))
         }

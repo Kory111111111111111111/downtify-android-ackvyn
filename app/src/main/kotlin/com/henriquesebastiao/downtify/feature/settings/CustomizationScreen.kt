@@ -86,11 +86,7 @@ private enum class CustomizationDialog {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomizationScreen(
-    state: SettingsUiState,
-    actions: CustomizationActions,
-    modifier: Modifier = Modifier,
-) {
+fun CustomizationScreen(state: SettingsUiState, actions: CustomizationActions, modifier: Modifier = Modifier) {
     var dialog by rememberSaveable { mutableStateOf<CustomizationDialog?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -124,7 +120,6 @@ fun CustomizationScreen(
                                     selected = state.settings.theme,
                                     label = { stringResource(it.label) },
                                     onSelect = actions.onTheme,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 )
                             },
                         ),

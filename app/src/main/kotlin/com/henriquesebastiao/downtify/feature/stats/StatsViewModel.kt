@@ -84,7 +84,13 @@ class StatsViewModel @Inject constructor(
             }
             when (val result = repository.load(period)) {
                 is ServerResult.Ok -> _state.update {
-                    it.copy(loading = false, refreshing = false, failed = false, needsLogin = false, stats = result.value)
+                    it.copy(
+                        loading = false,
+                        refreshing = false,
+                        failed = false,
+                        needsLogin = false,
+                        stats = result.value,
+                    )
                 }
 
                 is ServerResult.Failed -> {

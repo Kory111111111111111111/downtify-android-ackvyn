@@ -51,27 +51,46 @@ class TrackDownloaderTest {
     }
 
     @Test
-    fun resumedBytesCannotClaimAWholeFileEtag() = runTest {
+    fun rejectsUnsolicitedPartialResponse() = runTest {
         part.writeText("a")
         server.enqueue(
             MockResponse.Builder().code(206).addHeader("ETag", "new-source")
                 .addHeader("Content-Range", "bytes 1-4/5").body("udio").build(),
         )
-        assertEquals(TrackDownloader.Result.Complete(5), downloader.download(url(), part))
+        assertEquals(TrackDownloader.Result.Failed(206), downloader.download(url(), part))
+        assertEquals("a", part.readText())
     }
 
     @Test
-    fun resumesAPartWithARangeRequest() = runTest {
-        part.writeText("012")
+    fun resumesOnlyWithMatchingStrongValidator() = runTest {
+        val original = "audio".repeat(30_000)
+        server.enqueue(MockResponse.Builder().code(200).addHeader("ETag", "\"v1\"").body(original).build())
+        val interrupted = downloader.download(url(), part) { throw java.io.IOException("interrupted") }
+        assertTrue(interrupted is TrackDownloader.Result.Failed)
+        server.takeRequest()
+        val from = part.length().toInt()
+        assertTrue(from in 1 until original.length)
         server.enqueue(
-            MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 3-9/10").body("3456789").build(),
+            MockResponse.Builder().code(206).addHeader("ETag", "\"v1\"")
+                .addHeader("Content-Range", "bytes $from-${original.lastIndex}/${original.length}")
+                .body(original.substring(from)).build(),
         )
+        assertEquals(TrackDownloader.Result.Complete(original.length.toLong()), downloader.download(url(), part))
+        assertEquals(original, part.readText())
+        val request = server.takeRequest()
+        assertEquals("bytes=$from-", request.headers["Range"])
+        assertEquals("\"v1\"", request.headers["If-Range"])
+    }
 
-        val result = downloader.download(url(), part)
-
-        assertEquals(TrackDownloader.Result.Complete(10), result)
-        assertEquals("0123456789", part.readText())
-        assertEquals("bytes=3-", server.takeRequest().headers["Range"])
+    @Test
+    fun restartsUnknownPartialWithoutSplicing() = runTest {
+        part.writeText("old")
+        server.enqueue(MockResponse.Builder().code(200).body("new source").build())
+        assertEquals(TrackDownloader.Result.Complete(10), downloader.download(url(), part))
+        assertEquals("new source", part.readText())
+        val request = server.takeRequest()
+        assertNull(request.headers["Range"])
+        assertNull(request.headers["If-Range"])
     }
 
     @Test
@@ -94,7 +113,7 @@ class TrackDownloaderTest {
         val result = downloader.download(url(), part)
 
         assertEquals(TrackDownloader.Result.Complete(10), result)
-        assertEquals("bytes=12-", server.takeRequest().headers["Range"])
+        assertNull(server.takeRequest().headers["Range"])
         assertNull(server.takeRequest().headers["Range"])
     }
 

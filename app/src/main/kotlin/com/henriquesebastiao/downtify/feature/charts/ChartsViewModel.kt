@@ -76,6 +76,7 @@ class ChartsViewModel @Inject constructor(
         viewModelScope.launch {
             when (catalog.download(listOf(song))) {
                 is ServerResult.Ok -> _messages.send(ChartsMessage.Queued(song.title))
+
                 is ServerResult.Failed,
                 ServerResult.Unreachable,
                 -> _messages.send(ChartsMessage.Failed)

@@ -77,7 +77,6 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.designsystem.theme.withDataValues
-import com.henriquesebastiao.downtify.ui.common.GroupTitle
 import com.henriquesebastiao.downtify.core.model.OfflinePlanner
 import com.henriquesebastiao.downtify.core.model.OfflineProgress
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -85,6 +84,7 @@ import com.henriquesebastiao.downtify.core.model.ServerJob
 import com.henriquesebastiao.downtify.core.model.ServerJobStatus
 import com.henriquesebastiao.downtify.core.model.ServerQueueSummary
 import com.henriquesebastiao.downtify.core.model.formatBytes
+import com.henriquesebastiao.downtify.ui.common.GroupTitle
 import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
@@ -369,12 +369,12 @@ private fun jobStatus(job: ServerJob): String = when (job.status) {
 @Composable
 private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier) {
     val unlimited = state.limitBytes == OfflinePlanner.UNLIMITED
-    val capacity = if (unlimited) state.usedBytes + state.freeBytes else state.limitBytes
+    val capacity = if (unlimited) state.usedBytes + state.freeBytes.coerceAtLeast(0) else state.limitBytes
     val fraction = if (capacity > 0) (state.usedBytes.toFloat() / capacity).coerceIn(0f, 1f) else 0f
     val a11y = stringResource(R.string.downloads_storage_a11y)
     val used = formatBytes(state.usedBytes)
     val limit = formatBytes(state.limitBytes)
-    val free = formatBytes(state.freeBytes)
+    val free = if (state.freeBytes < 0) "—" else formatBytes(state.freeBytes)
     val scheme = MaterialTheme.colorScheme
     SectionCard(tone = SectionTone.Primary, hero = true, modifier = modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

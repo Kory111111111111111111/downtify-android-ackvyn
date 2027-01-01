@@ -54,31 +54,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { !viewModel.isReady }
         handleIntent(intent)
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                val lease = player.acquire()
-                try {
-                    viewModel.appState.collectLatest { state ->
-                        if (state !is AppState.Paired) return@collectLatest
-                        while (isActive) {
-                            try {
-                                player.connect()
-                                awaitCancellation()
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                // A transient bind failure must not leave the mini player
-                                // absent until another Activity restart. No URLs/tokens logged.
-                                Log.w("PlaybackConnection", "Controller connection failed; retrying while visible")
-                                delay(1_000)
-                            }
-                        }
-                    }
-                } finally {
-                    player.release(lease)
-                }
-            }
-        }
+        connectPlayerWhileVisible()
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -123,6 +99,34 @@ class MainActivity : ComponentActivity() {
                     LocalShowLyricsControls provides (settings?.showLyricsControls ?: false),
                 ) {
                     DowntifyApp(viewModel = viewModel)
+                }
+            }
+        }
+    }
+
+    private fun connectPlayerWhileVisible() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val lease = player.acquire()
+                try {
+                    viewModel.appState.collectLatest { state ->
+                        if (state !is AppState.Paired) return@collectLatest
+                        while (isActive) {
+                            try {
+                                player.connect()
+                                awaitCancellation()
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                // A transient bind failure must not leave the mini player
+                                // absent until another Activity restart. No URLs/tokens logged.
+                                Log.w("PlaybackConnection", "Controller connection failed; retrying while visible")
+                                delay(1_000)
+                            }
+                        }
+                    }
+                } finally {
+                    player.release(lease)
                 }
             }
         }

@@ -52,6 +52,8 @@ sealed interface LyricsState {
 
 /** Shared by the mini player and Now Playing (activity scope). */
 @HiltViewModel
+// Stateless UI action forwarding is kept beside the shared player state.
+@Suppress("TooManyFunctions")
 class PlayerViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val player: PlayerController,
