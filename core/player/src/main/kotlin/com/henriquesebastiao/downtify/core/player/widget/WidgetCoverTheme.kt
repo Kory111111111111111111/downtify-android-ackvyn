@@ -101,7 +101,7 @@ internal object WidgetCoverTheme {
         )
     }
 
-    private fun extractSeed(bitmap: Bitmap?, cacheKey: String?): Int? {
+    fun extractSeed(bitmap: Bitmap?, cacheKey: String? = null): Int? {
         if (cacheKey != null) {
             seedCache.get(cacheKey)?.let { return it }
         }
@@ -167,27 +167,62 @@ internal object WidgetCoverTheme {
     }
 
     /**
-     * Renders a full-bleed rounded album cover card with a smooth bottom tonal scrim for the 2x2
-     * Cover Art widget.
+     * Renders a cover card at the widget's aspect ratio with a smooth bottom tonal scrim for the
+     * Cover Art widget. When the widget is non-square, the full album cover is kept visible
+     * (fit-inside) over a softly blurred, palette-tinted backdrop so no artwork is cropped.
      */
     fun renderFullBleedCover(
         artwork: Bitmap?,
         palette: WidgetPalette,
-        sizePx: Int,
-        cornerRadiusPx: Float,
+        widthPx: Int,
+        heightPx: Int = widthPx,
+        cornerRadiusPx: Float = 0f,
     ): Bitmap {
-        val safe = sizePx.coerceIn(MIN_BACKDROP_PX, MAX_COVER_PX)
-        val output = Bitmap.createBitmap(safe, safe, Bitmap.Config.ARGB_8888)
+        val rawW = widthPx.coerceAtLeast(MIN_BACKDROP_PX)
+        val rawH = heightPx.coerceAtLeast(MIN_BACKDROP_PX)
+        val maxSide = maxOf(rawW, rawH)
+        val scale = if (maxSide > MAX_COVER_PX) MAX_COVER_PX.toFloat() / maxSide else 1f
+        val safeW = (rawW * scale).toInt().coerceAtLeast(MIN_BACKDROP_PX)
+        val safeH = (rawH * scale).toInt().coerceAtLeast(MIN_BACKDROP_PX)
+
+        val output = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        val bounds = RectF(0f, 0f, safe.toFloat(), safe.toFloat())
+        val bounds = RectF(0f, 0f, safeW.toFloat(), safeH.toFloat())
 
         val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.container }
         canvas.drawRect(bounds, basePaint)
 
         if (artwork != null) {
-            val src = centerCropRect(artwork.width, artwork.height, safe, safe)
-            val dst = Rect(0, 0, safe, safe)
-            canvas.drawBitmap(artwork, src, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val srcAspect = artwork.width.toFloat() / artwork.height.coerceAtLeast(1)
+            val dstAspect = safeW.toFloat() / safeH.coerceAtLeast(1)
+            val aspectRatioDelta = maxOf(srcAspect / dstAspect, dstAspect / srcAspect)
+            if (aspectRatioDelta <= COVER_NEAR_SQUARE_RATIO) {
+                // Nearly square widget (e.g. 2x2 launcher cell): edge-to-edge fill avoids thin
+                // letterbox strips along the top edge while preserving almost the entire cover.
+                val src = centerCropRect(artwork.width, artwork.height, safeW, safeH)
+                canvas.drawBitmap(artwork, src, Rect(0, 0, safeW, safeH), artPaint)
+            } else {
+                // Genuinely wide or tall widget: keep the entire cover uncropped over a blurred
+                // palette backdrop. Tall widgets pin the art to the top so controls sit below it
+                // without a stray strip above the cover.
+                val artDst = fitInsideRect(
+                    srcW = artwork.width,
+                    srcH = artwork.height,
+                    dstW = safeW,
+                    dstH = safeH,
+                    pinTop = safeH > safeW,
+                )
+                val blurred = fastBlur(artwork)
+                val blurSrc = centerCropRect(blurred.width, blurred.height, safeW, safeH)
+                canvas.drawBitmap(blurred, blurSrc, Rect(0, 0, safeW, safeH), artPaint)
+                blurred.recycle()
+                val washPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = ColorUtils.setAlphaComponent(palette.container, COVER_LETTERBOX_WASH_ALPHA)
+                }
+                canvas.drawRect(bounds, washPaint)
+                canvas.drawBitmap(artwork, null, artDst, artPaint)
+            }
 
             // Smooth bottom scrim tinted with dark primaryContainer so white/light overlay text
             // and the wavy progress bar stay legible over any bright album cover.
@@ -195,9 +230,9 @@ internal object WidgetCoverTheme {
             val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     0f,
-                    safe * 0.28f,
+                    safeH * 0.28f,
                     0f,
-                    safe.toFloat(),
+                    safeH.toFloat(),
                     intArrayOf(
                         ColorUtils.setAlphaComponent(scrimColor, 0),
                         ColorUtils.setAlphaComponent(scrimColor, COVER_SCRIM_MID_ALPHA),
@@ -211,6 +246,23 @@ internal object WidgetCoverTheme {
         }
 
         return output
+    }
+
+    private fun fitInsideRect(
+        srcW: Int,
+        srcH: Int,
+        dstW: Int,
+        dstH: Int,
+        pinTop: Boolean = false,
+    ): Rect {
+        val safeSrcW = srcW.coerceAtLeast(1)
+        val safeSrcH = srcH.coerceAtLeast(1)
+        val scale = minOf(dstW.toFloat() / safeSrcW, dstH.toFloat() / safeSrcH)
+        val drawW = (safeSrcW * scale).toInt().coerceIn(1, dstW)
+        val drawH = (safeSrcH * scale).toInt().coerceIn(1, dstH)
+        val left = (dstW - drawW) / 2
+        val top = if (pinTop) 0 else (dstH - drawH) / 2
+        return Rect(left, top, left + drawW, top + drawH)
     }
 
     private fun centerCropRect(srcW: Int, srcH: Int, dstW: Int, dstH: Int): Rect {
@@ -305,6 +357,8 @@ internal object WidgetCoverTheme {
     private const val SCRIM_MID_ALPHA = 204
     private const val SCRIM_RIGHT_ALPHA = 216
 
+    private const val COVER_NEAR_SQUARE_RATIO = 1.32f
+    private const val COVER_LETTERBOX_WASH_ALPHA = 140
     private const val COVER_SCRIM_DARKEN = 0.45f
     private const val COVER_SCRIM_MID_ALPHA = 165
     private const val COVER_SCRIM_BOTTOM_ALPHA = 235

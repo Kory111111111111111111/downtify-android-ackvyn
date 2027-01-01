@@ -6,9 +6,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WavyProgressRendererTest {
     @Test fun `renders valid bitmaps across playing, paused, and edge progress values`() {
         for (progress in listOf(-0.2f, 0f, 0.5f, 1f, 1.4f)) {
@@ -59,5 +61,26 @@ class WavyProgressRendererTest {
         assertTrue(huge.width <= 1_200)
         assertTrue(huge.height <= 96)
         huge.recycle()
+    }
+
+    @Test fun `leaves transparent gap between active and inactive tracks with no scrubber thumb`() {
+        val bmp = WavyProgressRenderer.render(
+            widthPx = 360,
+            heightPx = 40,
+            density = 2f,
+            progress = 0.5f,
+            playing = false,
+            phaseRad = 0f,
+            activeColor = 0xFF1AD05C.toInt(),
+            trackColor = 0xFF888888.toInt(),
+        )
+        val midY = bmp.height / 2
+        val midX = bmp.width / 2
+        // Center of the gap at progress = 0.5 should be transparent (no thumb circle).
+        assertEquals(0, android.graphics.Color.alpha(bmp.getPixel(midX, midY)))
+        // Active left side and inactive right side should both be painted.
+        assertTrue(android.graphics.Color.alpha(bmp.getPixel(midX - 40, midY)) > 0)
+        assertTrue(android.graphics.Color.alpha(bmp.getPixel(midX + 40, midY)) > 0)
+        bmp.recycle()
     }
 }

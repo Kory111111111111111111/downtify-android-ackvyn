@@ -11,7 +11,9 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.media3.common.C
@@ -99,9 +101,11 @@ class WidgetPlaybackTracker(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var progressJob: Job? = null
     private var likesJob: Job? = null
+    private var hadMediaItem = false
 
     fun start() {
         WidgetRenderer.tracking = true
+        hadMediaItem = player.currentMediaItem != null
         player.addListener(this)
         update(player)
         updateProgressTicker(player)
@@ -141,24 +145,54 @@ class WidgetPlaybackTracker(
     }
 
     private fun update(player: Player) {
-        val metadata = player.mediaMetadata
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val mediaId = player.currentMediaItem?.mediaId
+        val storedMediaId = prefs.getString(MEDIA_ID, null)
+        // Cold service start before saved queue finishes restoring: do not wipe cached track/art
+        // (doing so causes the widgets to flash the default green empty state on Play).
+        if (mediaId == null && !hadMediaItem && storedMediaId != null) {
+            return
+        }
+        if (mediaId != null) {
+            hadMediaItem = true
+        } else {
+            hadMediaItem = false
+        }
+
+        val metadata = player.mediaMetadata
+        val sameTrack = mediaId != null && mediaId == storedMediaId
         val canLike = mediaId != null && !EpisodeIds.isEpisode(mediaId) && !StreamIds.isStream(mediaId)
         val liked = canLike && mediaId in likedIds.value
         val uri = metadata.artworkUri?.takeIf {
             it.scheme == "content" && it.authority == "${context.packageName}.artwork"
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(TITLE, metadata.title?.toString())
-            .putString(ARTIST, metadata.artist?.toString())
-            .putString(ART, uri?.toString())
+        // Preserve the cached art/title/artist when the same track is re-preparing and its
+        // metadata hasn't repopulated yet, avoiding a green color flash.
+        val resolvedArt = uri?.toString() ?: if (sameTrack) prefs.getString(ART, null) else null
+        val resolvedTitle = metadata.title?.toString() ?: if (sameTrack) prefs.getString(TITLE, null) else null
+        val resolvedArtist = metadata.artist?.toString() ?: if (sameTrack) prefs.getString(ARTIST, null) else null
+        val durationMs = resolveDurationMs(
+            playerDurationMs = player.duration,
+            metadataDurationMs = metadata.durationMs,
+            storedMediaId = storedMediaId,
+            currentMediaId = mediaId,
+            storedDurationMs = prefs.getLong(DURATION, 0L),
+        )
+        val editor = prefs.edit()
+            .putString(MEDIA_ID, mediaId)
+            .putString(TITLE, resolvedTitle)
+            .putString(ARTIST, resolvedArtist)
+            .putString(ART, resolvedArt)
             .putBoolean(PLAYING, player.playWhenReady && player.playbackState != Player.STATE_ENDED)
             .putBoolean(PODCAST, metadata.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
             .putBoolean(CAN_LIKE, canLike)
             .putBoolean(LIKED, liked)
             .putLong(POSITION, player.currentPosition.coerceAtLeast(0))
-            .putLong(DURATION, player.duration.takeIf { it > 0 && it != C.TIME_UNSET } ?: 0)
-            .apply()
+            .putLong(DURATION, durationMs)
+        if (!sameTrack && resolvedArt == null) {
+            editor.remove(PALETTE_SEED)
+        }
+        editor.apply()
         WidgetRenderer.refresh(context)
     }
 
@@ -265,15 +299,28 @@ private object WidgetRenderer {
             if (compactIds.isEmpty() && expandedIds.isEmpty() && coverIds.isEmpty()) return@launch
 
             val state = readState(app)
-            val artKey = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ART, null)
+            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val artKey = prefs.getString(ART, null)
             val uri = artKey?.let(Uri::parse)
             val isDark = isNightMode(app)
             val density = app.resources.displayMetrics.density
 
-            val (bitmap, palette) = withContext(Dispatchers.IO) {
-                val decoded = loadArtwork(app, uri)
-                val theme = WidgetCoverTheme.fromBitmap(decoded, isDark, cacheKey = artKey)
-                decoded to theme
+            val (bitmap, artThumb, palette) = withContext(Dispatchers.IO) {
+                val decoded = loadArtwork(app, uri, maxDimPx = ART_COVER_MAX_PX)
+                val thumbMaxPx = (ART_THUMB_DP * density).toInt().coerceIn(96, ART_THUMB_MAX_PX)
+                val thumb = decoded?.let { downscaleBitmap(it, thumbMaxPx) }
+                val seed = WidgetCoverTheme.extractSeed(decoded, cacheKey = artKey)
+                val theme = when {
+                    seed != null -> {
+                        prefs.edit().putInt(PALETTE_SEED, seed).apply()
+                        WidgetCoverTheme.fromSeed(seed, isDark)
+                    }
+                    artKey != null && prefs.contains(PALETTE_SEED) -> {
+                        WidgetCoverTheme.fromSeed(prefs.getInt(PALETTE_SEED, 0), isDark)
+                    }
+                    else -> WidgetCoverTheme.default(isDark)
+                }
+                Triple(decoded, thumb, theme)
             }
             lastPalette = palette
 
@@ -289,7 +336,7 @@ private object WidgetRenderer {
                 }
                 for (id in compactIds) {
                     val widthDp = widgetWidthDp(manager, id, DEFAULT_WIDE_DP)
-                    val views = buildViews(app, Style.COMPACT, state, bitmap, backdrop, palette, widthDp, density)
+                    val views = buildResponsiveCompact(app, state, artThumb, backdrop, palette, widthDp, density)
                     manager.updateAppWidget(id, views)
                 }
             }
@@ -305,24 +352,34 @@ private object WidgetRenderer {
                     )
                 }
                 for (id in expandedIds) {
-                    val widthDp = widgetWidthDp(manager, id, DEFAULT_WIDE_DP)
-                    val views = buildViews(app, Style.EXPANDED, state, bitmap, backdrop, palette, widthDp, density)
+                    val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_WIDE_DP, DEFAULT_EXPANDED_H_DP)
+                    val views = buildResponsiveExpanded(
+                        app,
+                        state,
+                        artThumb,
+                        backdrop,
+                        palette,
+                        widthDp,
+                        heightDp,
+                        density,
+                    )
                     manager.updateAppWidget(id, views)
                 }
             }
 
             if (coverIds.isNotEmpty()) {
-                val fullBleed = withContext(Dispatchers.Default) {
-                    WidgetCoverTheme.renderFullBleedCover(
-                        artwork = bitmap,
-                        palette = palette,
-                        sizePx = (COVER_BACKDROP_DP * density).toInt(),
-                        cornerRadiusPx = CARD_CORNER_DP * density,
-                    )
-                }
                 for (id in coverIds) {
-                    val widthDp = widgetWidthDp(manager, id, DEFAULT_COVER_DP)
-                    val views = buildViews(app, Style.COVER, state, bitmap, fullBleed, palette, widthDp, density)
+                    val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_COVER_DP, DEFAULT_COVER_DP)
+                    val fullBleed = withContext(Dispatchers.Default) {
+                        WidgetCoverTheme.renderFullBleedCover(
+                            artwork = bitmap,
+                            palette = palette,
+                            widthPx = (widthDp * density).toInt(),
+                            heightPx = (heightDp * density).toInt(),
+                            cornerRadiusPx = CARD_CORNER_DP * density,
+                        )
+                    }
+                    val views = buildResponsiveCover(app, state, fullBleed, palette, widthDp, heightDp, density)
                     manager.updateAppWidget(id, views)
                 }
             }
@@ -340,37 +397,31 @@ private object WidgetRenderer {
             if (compactIds.isEmpty() && expandedIds.isEmpty() && coverIds.isEmpty()) return@launch
 
             val state = readState(app)
-            val palette = lastPalette ?: WidgetCoverTheme.default(isNightMode(app))
+            val isDark = isNightMode(app)
+            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val palette = lastPalette
+                ?: if (prefs.contains(PALETTE_SEED)) {
+                    WidgetCoverTheme.fromSeed(prefs.getInt(PALETTE_SEED, 0), isDark)
+                } else {
+                    WidgetCoverTheme.default(isDark)
+                }
             val density = app.resources.displayMetrics.density
 
             for (id in compactIds) {
                 val widthDp = widgetWidthDp(manager, id, DEFAULT_WIDE_DP)
-                val wave = renderWave(Style.COMPACT, widthDp, density, state, palette)
-                val partial = RemoteViews(app.packageName, R.layout.widget_compact).apply {
-                    setTextViewText(R.id.widget_elapsed, time(state.positionMs))
-                    setTextViewText(R.id.widget_duration, time(state.durationMs))
-                    setImageViewBitmap(R.id.widget_progress_wave, wave)
-                }
+                val partial = buildResponsiveCompactProgress(app, state, palette, widthDp, density)
                 manager.partiallyUpdateAppWidget(id, partial)
             }
 
             for (id in expandedIds) {
-                val widthDp = widgetWidthDp(manager, id, DEFAULT_WIDE_DP)
-                val wave = renderWave(Style.EXPANDED, widthDp, density, state, palette)
-                val partial = RemoteViews(app.packageName, R.layout.widget_expanded).apply {
-                    setTextViewText(R.id.widget_elapsed, time(state.positionMs))
-                    setTextViewText(R.id.widget_duration, time(state.durationMs))
-                    setImageViewBitmap(R.id.widget_progress_wave, wave)
-                }
+                val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_WIDE_DP, DEFAULT_EXPANDED_H_DP)
+                val partial = buildResponsiveExpandedProgress(app, state, palette, widthDp, heightDp, density)
                 manager.partiallyUpdateAppWidget(id, partial)
             }
 
             for (id in coverIds) {
-                val widthDp = widgetWidthDp(manager, id, DEFAULT_COVER_DP)
-                val wave = renderWave(Style.COVER, widthDp, density, state, palette)
-                val partial = RemoteViews(app.packageName, R.layout.widget_cover).apply {
-                    setImageViewBitmap(R.id.widget_progress_wave, wave)
-                }
+                val (widthDp, heightDp) = widgetSizeDp(manager, id, DEFAULT_COVER_DP, DEFAULT_COVER_DP)
+                val partial = buildResponsiveCoverProgress(app, state, palette, widthDp, heightDp, density)
                 manager.partiallyUpdateAppWidget(id, partial)
             }
         }
@@ -399,17 +450,30 @@ private object WidgetRenderer {
         return if (width > 0) width else fallbackDp
     }
 
+    private fun widgetSizeDp(
+        manager: AppWidgetManager,
+        widgetId: Int,
+        fallbackWidthDp: Int,
+        fallbackHeightDp: Int,
+    ): Pair<Int, Int> {
+        val options = manager.getAppWidgetOptions(widgetId)
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        return (if (width > 0) width else fallbackWidthDp) to (if (height > 0) height else fallbackHeightDp)
+    }
+
     private fun renderWave(
         style: Style,
         widgetWidthDp: Int,
+        overheadDp: Int,
         density: Float,
         state: State,
         palette: WidgetPalette,
     ): Bitmap {
         val (waveWidthDp, waveHeightDp, compact) = when (style) {
-            Style.COMPACT -> Triple((widgetWidthDp - COMPACT_WAVE_OVERHEAD_DP).coerceAtLeast(64), 16, true)
-            Style.EXPANDED -> Triple((widgetWidthDp - EXPANDED_WAVE_OVERHEAD_DP).coerceAtLeast(96), 20, false)
-            Style.COVER -> Triple((widgetWidthDp - COVER_WAVE_OVERHEAD_DP).coerceAtLeast(80), 14, true)
+            Style.COMPACT -> Triple((widgetWidthDp - overheadDp).coerceAtLeast(64), 16, true)
+            Style.EXPANDED -> Triple((widgetWidthDp - overheadDp).coerceAtLeast(96), 20, false)
+            Style.COVER -> Triple((widgetWidthDp - overheadDp).coerceAtLeast(80), 14, true)
         }
         val activeColor = if (style == Style.COVER) COVER_WAVE_ACTIVE else palette.primary
         val trackColor = if (style == Style.COVER) COVER_WAVE_TRACK else palette.trackInactive
@@ -426,20 +490,288 @@ private object WidgetRenderer {
         )
     }
 
-    private fun loadArtwork(context: Context, uri: Uri?): Bitmap? = try {
-        uri?.let {
-            context.contentResolver.openInputStream(it)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = 2 })
+    private fun loadArtwork(context: Context, uri: Uri?, maxDimPx: Int): Bitmap? = try {
+        uri?.let { artUri ->
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(artUri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
             }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxDimPx)
+            val decoded = context.contentResolver.openInputStream(artUri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+            } ?: return null
+            val scaled = downscaleBitmap(decoded, maxDimPx)
+            if (scaled !== decoded) decoded.recycle()
+            scaled
         }
     } catch (_: Exception) {
         null
     }
 
+    private fun downscaleBitmap(source: Bitmap, maxDimPx: Int): Bitmap {
+        val maxSide = maxOf(source.width, source.height)
+        if (maxSide <= maxDimPx) return source
+        val scale = maxDimPx.toFloat() / maxSide
+        val targetW = (source.width * scale).toInt().coerceAtLeast(1)
+        val targetH = (source.height * scale).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(source, targetW, targetH, true)
+    }
+
     @Suppress("LongParameterList")
-    private fun buildViews(
+    private fun buildResponsiveCompact(
         app: Context,
-        style: Style,
+        state: State,
+        artwork: Bitmap?,
+        backdrop: Bitmap,
+        palette: WidgetPalette,
+        widthDp: Int,
+        density: Float,
+    ): RemoteViews {
+        val narrow = buildCompactViews(
+            app = app,
+            layout = R.layout.widget_compact_narrow,
+            includeNext = false,
+            overheadDp = COMPACT_NARROW_WAVE_OVERHEAD_DP,
+            state = state,
+            artwork = artwork,
+            backdrop = backdrop,
+            palette = palette,
+            widgetWidthDp = widthDp.coerceAtMost(COMPACT_FULL_MIN_W_DP - 1),
+            density = density,
+        )
+        val full = buildCompactViews(
+            app = app,
+            layout = R.layout.widget_compact,
+            includeNext = true,
+            overheadDp = COMPACT_WAVE_OVERHEAD_DP,
+            state = state,
+            artwork = artwork,
+            backdrop = backdrop,
+            palette = palette,
+            widgetWidthDp = widthDp.coerceAtLeast(COMPACT_FULL_MIN_W_DP),
+            density = density,
+        )
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews(
+                mapOf(
+                    SizeF(COMPACT_NARROW_W_DP, COMPACT_H_DP) to narrow,
+                    SizeF(COMPACT_FULL_MIN_W_DP.toFloat(), COMPACT_H_DP) to full,
+                ),
+            )
+        } else {
+            if (widthDp < COMPACT_FULL_MIN_W_DP) narrow else full
+        }
+    }
+
+    private fun buildResponsiveCompactProgress(
+        app: Context,
+        state: State,
+        palette: WidgetPalette,
+        widthDp: Int,
+        density: Float,
+    ): RemoteViews {
+        val narrow = RemoteViews(app.packageName, R.layout.widget_compact_narrow).apply {
+            setImageViewBitmap(
+                R.id.widget_progress_wave,
+                renderWave(
+                    Style.COMPACT,
+                    widthDp.coerceAtMost(COMPACT_FULL_MIN_W_DP - 1),
+                    COMPACT_NARROW_WAVE_OVERHEAD_DP,
+                    density,
+                    state,
+                    palette,
+                ),
+            )
+        }
+        val full = RemoteViews(app.packageName, R.layout.widget_compact).apply {
+            setImageViewBitmap(
+                R.id.widget_progress_wave,
+                renderWave(
+                    Style.COMPACT,
+                    widthDp.coerceAtLeast(COMPACT_FULL_MIN_W_DP),
+                    COMPACT_WAVE_OVERHEAD_DP,
+                    density,
+                    state,
+                    palette,
+                ),
+            )
+        }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews(
+                mapOf(
+                    SizeF(COMPACT_NARROW_W_DP, COMPACT_H_DP) to narrow,
+                    SizeF(COMPACT_FULL_MIN_W_DP.toFloat(), COMPACT_H_DP) to full,
+                ),
+            )
+        } else {
+            if (widthDp < COMPACT_FULL_MIN_W_DP) narrow else full
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildResponsiveExpanded(
+        app: Context,
+        state: State,
+        artwork: Bitmap?,
+        backdrop: Bitmap,
+        palette: WidgetPalette,
+        widthDp: Int,
+        heightDp: Int,
+        density: Float,
+    ): RemoteViews {
+        val shortViews = buildExpandedViews(
+            app = app,
+            layout = R.layout.widget_expanded_short,
+            overheadDp = EXPANDED_SHORT_WAVE_OVERHEAD_DP,
+            state = state,
+            artwork = artwork,
+            backdrop = backdrop,
+            palette = palette,
+            widgetWidthDp = widthDp,
+            density = density,
+        )
+        val fullViews = buildExpandedViews(
+            app = app,
+            layout = R.layout.widget_expanded,
+            overheadDp = EXPANDED_WAVE_OVERHEAD_DP,
+            state = state,
+            artwork = artwork,
+            backdrop = backdrop,
+            palette = palette,
+            widgetWidthDp = widthDp,
+            density = density,
+        )
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews(
+                mapOf(
+                    SizeF(EXPANDED_SHORT_W_DP, EXPANDED_SHORT_H_DP) to shortViews,
+                    SizeF(EXPANDED_FULL_W_DP, EXPANDED_FULL_MIN_H_DP.toFloat()) to fullViews,
+                ),
+            )
+        } else {
+            if (heightDp < EXPANDED_FULL_MIN_H_DP) shortViews else fullViews
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildResponsiveExpandedProgress(
+        app: Context,
+        state: State,
+        palette: WidgetPalette,
+        widthDp: Int,
+        heightDp: Int,
+        density: Float,
+    ): RemoteViews {
+        val shortViews = RemoteViews(app.packageName, R.layout.widget_expanded_short).apply {
+            setTextViewText(R.id.widget_elapsed, time(state.positionMs))
+            setTextViewText(R.id.widget_duration, time(state.durationMs))
+            setImageViewBitmap(
+                R.id.widget_progress_wave,
+                renderWave(Style.EXPANDED, widthDp, EXPANDED_SHORT_WAVE_OVERHEAD_DP, density, state, palette),
+            )
+        }
+        val fullViews = RemoteViews(app.packageName, R.layout.widget_expanded).apply {
+            setTextViewText(R.id.widget_elapsed, time(state.positionMs))
+            setTextViewText(R.id.widget_duration, time(state.durationMs))
+            setImageViewBitmap(
+                R.id.widget_progress_wave,
+                renderWave(Style.EXPANDED, widthDp, EXPANDED_WAVE_OVERHEAD_DP, density, state, palette),
+            )
+        }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews(
+                mapOf(
+                    SizeF(EXPANDED_SHORT_W_DP, EXPANDED_SHORT_H_DP) to shortViews,
+                    SizeF(EXPANDED_FULL_W_DP, EXPANDED_FULL_MIN_H_DP.toFloat()) to fullViews,
+                ),
+            )
+        } else {
+            if (heightDp < EXPANDED_FULL_MIN_H_DP) shortViews else fullViews
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildResponsiveCover(
+        app: Context,
+        state: State,
+        backdrop: Bitmap,
+        palette: WidgetPalette,
+        widthDp: Int,
+        heightDp: Int,
+        density: Float,
+    ): RemoteViews {
+        val smallViews = buildCoverViews(
+            app = app,
+            small = true,
+            state = state,
+            backdrop = backdrop,
+            palette = palette,
+            widgetWidthDp = widthDp,
+            density = density,
+        )
+        val fullViews = buildCoverViews(
+            app = app,
+            small = false,
+            state = state,
+            backdrop = backdrop,
+            palette = palette,
+            widgetWidthDp = widthDp.coerceAtLeast(COVER_FULL_MIN_DP),
+            density = density,
+        )
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews(
+                mapOf(
+                    SizeF(COVER_SMALL_DP, COVER_SMALL_DP) to smallViews,
+                    SizeF(COVER_FULL_MIN_DP.toFloat(), COVER_FULL_MIN_DP.toFloat()) to fullViews,
+                ),
+            )
+        } else {
+            if (widthDp < COVER_FULL_MIN_DP || heightDp < COVER_FULL_MIN_DP) smallViews else fullViews
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildResponsiveCoverProgress(
+        app: Context,
+        state: State,
+        palette: WidgetPalette,
+        widthDp: Int,
+        heightDp: Int,
+        density: Float,
+    ): RemoteViews {
+        val smallViews = RemoteViews(app.packageName, R.layout.widget_cover_small)
+        val fullViews = RemoteViews(app.packageName, R.layout.widget_cover).apply {
+            setImageViewBitmap(
+                R.id.widget_progress_wave,
+                renderWave(
+                    Style.COVER,
+                    widthDp.coerceAtLeast(COVER_FULL_MIN_DP),
+                    COVER_WAVE_OVERHEAD_DP,
+                    density,
+                    state,
+                    palette,
+                ),
+            )
+        }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews(
+                mapOf(
+                    SizeF(COVER_SMALL_DP, COVER_SMALL_DP) to smallViews,
+                    SizeF(COVER_FULL_MIN_DP.toFloat(), COVER_FULL_MIN_DP.toFloat()) to fullViews,
+                ),
+            )
+        } else {
+            if (widthDp < COVER_FULL_MIN_DP || heightDp < COVER_FULL_MIN_DP) smallViews else fullViews
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildCompactViews(
+        app: Context,
+        layout: Int,
+        includeNext: Boolean,
+        overheadDp: Int,
         state: State,
         artwork: Bitmap?,
         backdrop: Bitmap,
@@ -447,34 +779,92 @@ private object WidgetRenderer {
         widgetWidthDp: Int,
         density: Float,
     ): RemoteViews {
-        val layout = when (style) {
-            Style.COMPACT -> R.layout.widget_compact
-            Style.EXPANDED -> R.layout.widget_expanded
-            Style.COVER -> R.layout.widget_cover
-        }
-        val waveBitmap = renderWave(style, widgetWidthDp, density, state, palette)
-        val playShape = when {
-            state.playing -> R.drawable.widget_shape_squircle
-            style == Style.EXPANDED -> R.drawable.widget_shape_pill
-            else -> R.drawable.widget_shape_circle
-        }
+        val waveBitmap = renderWave(Style.COMPACT, widgetWidthDp, overheadDp, density, state, palette)
+        val playShape = if (state.playing) R.drawable.widget_shape_squircle else R.drawable.widget_shape_circle
+        val displayTitle = cleanWidgetTitle(state.title, state.artist)
 
         return RemoteViews(app.packageName, layout).apply {
             setImageViewBitmap(R.id.widget_bg, backdrop)
-            setTextViewText(R.id.widget_title, state.title)
+            setTextViewText(R.id.widget_title, displayTitle)
             setTextViewText(R.id.widget_artist, state.artist)
             setImageViewBitmap(R.id.widget_progress_wave, waveBitmap)
             bindPlayButton(app, this, state, palette, playShape)
             bindRootLaunch(app, this)
-
-            when (style) {
-                Style.COMPACT -> bindCompact(app, this, state, artwork, palette)
-                Style.EXPANDED -> bindExpanded(app, this, state, artwork, palette)
-                Style.COVER -> {
-                    setTextColor(R.id.widget_title, COVER_TITLE_COLOR)
-                    setTextColor(R.id.widget_artist, COVER_ARTIST_COLOR)
-                }
+            bindHeader(this, artwork, palette)
+            if (includeNext) {
+                val nextIcon = if (state.podcast) R.drawable.widget_forward_30 else R.drawable.widget_next
+                setInt(R.id.widget_next_bg, "setColorFilter", palette.tonalButtonOnCard)
+                setImageViewResource(R.id.widget_next, nextIcon)
+                setInt(R.id.widget_next, "setColorFilter", palette.onContainer)
+                setContentDescription(
+                    R.id.widget_next_container,
+                    app.getString(if (state.podcast) R.string.widget_skip_forward else R.string.widget_next),
+                )
+                setOnClickPendingIntent(R.id.widget_next_container, command(app, NEXT))
             }
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildExpandedViews(
+        app: Context,
+        layout: Int,
+        overheadDp: Int,
+        state: State,
+        artwork: Bitmap?,
+        backdrop: Bitmap,
+        palette: WidgetPalette,
+        widgetWidthDp: Int,
+        density: Float,
+    ): RemoteViews {
+        val waveBitmap = renderWave(Style.EXPANDED, widgetWidthDp, overheadDp, density, state, palette)
+        val playShape = if (state.playing) R.drawable.widget_shape_squircle else R.drawable.widget_shape_pill
+        val displayTitle = cleanWidgetTitle(state.title, state.artist)
+
+        return RemoteViews(app.packageName, layout).apply {
+            setImageViewBitmap(R.id.widget_bg, backdrop)
+            setTextViewText(R.id.widget_title, displayTitle)
+            setTextViewText(R.id.widget_artist, state.artist)
+            setImageViewBitmap(R.id.widget_progress_wave, waveBitmap)
+            bindPlayButton(app, this, state, palette, playShape)
+            bindRootLaunch(app, this)
+            bindExpanded(app, this, state, artwork, palette)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildCoverViews(
+        app: Context,
+        small: Boolean,
+        state: State,
+        backdrop: Bitmap,
+        palette: WidgetPalette,
+        widgetWidthDp: Int,
+        density: Float,
+    ): RemoteViews {
+        val layout = if (small) R.layout.widget_cover_small else R.layout.widget_cover
+        val playShape = if (state.playing) R.drawable.widget_shape_squircle else R.drawable.widget_shape_circle
+        val displayTitle = cleanWidgetTitle(state.title, state.artist)
+
+        return RemoteViews(app.packageName, layout).apply {
+            setImageViewBitmap(R.id.widget_bg, backdrop)
+            setTextViewText(R.id.widget_title, displayTitle)
+            setTextColor(R.id.widget_title, COVER_TITLE_COLOR)
+            if (!small) {
+                val waveBitmap = renderWave(
+                    Style.COVER,
+                    widgetWidthDp,
+                    COVER_WAVE_OVERHEAD_DP,
+                    density,
+                    state,
+                    palette,
+                )
+                setTextViewText(R.id.widget_artist, state.artist)
+                setTextColor(R.id.widget_artist, COVER_ARTIST_COLOR)
+                setImageViewBitmap(R.id.widget_progress_wave, waveBitmap)
+            }
+            bindPlayButton(app, this, state, palette, playShape)
+            bindRootLaunch(app, this)
         }
     }
 
@@ -511,25 +901,6 @@ private object WidgetRenderer {
         }
     }
 
-    private fun bindCompact(
-        app: Context,
-        views: RemoteViews,
-        state: State,
-        artwork: Bitmap?,
-        palette: WidgetPalette,
-    ) {
-        val nextIcon = if (state.podcast) R.drawable.widget_forward_30 else R.drawable.widget_next
-        bindHeaderAndTimes(views, state, artwork, palette)
-        views.setInt(R.id.widget_next_bg, "setColorFilter", palette.tonalButtonOnCard)
-        views.setImageViewResource(R.id.widget_next, nextIcon)
-        views.setInt(R.id.widget_next, "setColorFilter", palette.onContainer)
-        views.setContentDescription(
-            R.id.widget_next_container,
-            app.getString(if (state.podcast) R.string.widget_skip_forward else R.string.widget_next),
-        )
-        views.setOnClickPendingIntent(R.id.widget_next_container, command(app, NEXT))
-    }
-
     private fun bindExpanded(
         app: Context,
         views: RemoteViews,
@@ -539,10 +910,13 @@ private object WidgetRenderer {
     ) {
         val prevIcon = if (state.podcast) R.drawable.widget_replay_10 else R.drawable.widget_previous
         val nextIcon = if (state.podcast) R.drawable.widget_forward_30 else R.drawable.widget_next
-        bindHeaderAndTimes(views, state, artwork, palette)
+        bindHeader(views, artwork, palette)
+        views.setTextColor(R.id.widget_elapsed, palette.onContainerMuted)
+        views.setTextColor(R.id.widget_duration, palette.onContainerMuted)
+        views.setTextViewText(R.id.widget_elapsed, time(state.positionMs))
+        views.setTextViewText(R.id.widget_duration, time(state.durationMs))
 
-        views.setInt(R.id.widget_dock_bg, "setColorFilter", palette.dockContainer)
-        views.setInt(R.id.widget_previous_bg, "setColorFilter", palette.tonalButtonOnDock)
+        views.setInt(R.id.widget_previous_bg, "setColorFilter", palette.tonalButtonOnCard)
         views.setImageViewResource(R.id.widget_previous, prevIcon)
         views.setInt(R.id.widget_previous, "setColorFilter", palette.onContainer)
         views.setContentDescription(
@@ -551,7 +925,7 @@ private object WidgetRenderer {
         )
         views.setOnClickPendingIntent(R.id.widget_previous_container, command(app, PREVIOUS))
 
-        views.setInt(R.id.widget_next_bg, "setColorFilter", palette.tonalButtonOnDock)
+        views.setInt(R.id.widget_next_bg, "setColorFilter", palette.tonalButtonOnCard)
         views.setImageViewResource(R.id.widget_next, nextIcon)
         views.setInt(R.id.widget_next, "setColorFilter", palette.onContainer)
         views.setContentDescription(
@@ -563,18 +937,13 @@ private object WidgetRenderer {
         bindLikeButton(app, views, state, palette)
     }
 
-    private fun bindHeaderAndTimes(
+    private fun bindHeader(
         views: RemoteViews,
-        state: State,
         artwork: Bitmap?,
         palette: WidgetPalette,
     ) {
         views.setTextColor(R.id.widget_title, palette.onContainer)
         views.setTextColor(R.id.widget_artist, palette.onContainerMuted)
-        views.setTextColor(R.id.widget_elapsed, palette.onContainerMuted)
-        views.setTextColor(R.id.widget_duration, palette.onContainerMuted)
-        views.setTextViewText(R.id.widget_elapsed, time(state.positionMs))
-        views.setTextViewText(R.id.widget_duration, time(state.durationMs))
         bindArtwork(views, artwork, palette)
     }
 
@@ -631,6 +1000,7 @@ private object WidgetRenderer {
 }
 
 private const val PREFS = "player_widget"
+private const val MEDIA_ID = "media_id"
 private const val TITLE = "title"
 private const val ARTIST = "artist"
 private const val ART = "art"
@@ -640,6 +1010,7 @@ private const val CAN_LIKE = "can_like"
 private const val LIKED = "liked"
 private const val POSITION = "position"
 private const val DURATION = "duration"
+private const val PALETTE_SEED = "palette_seed"
 
 private const val PLAY = "com.henriquesebastiao.downtify.widget.PLAY"
 private const val PREVIOUS = "com.henriquesebastiao.downtify.widget.PREVIOUS"
@@ -655,13 +1026,89 @@ private const val COMPACT_BACKDROP_W_DP = 320
 private const val COMPACT_BACKDROP_H_DP = 104
 private const val EXPANDED_BACKDROP_W_DP = 320
 private const val EXPANDED_BACKDROP_H_DP = 196
-private const val COVER_BACKDROP_DP = 180
+
+private const val ART_COVER_MAX_PX = 360
+private const val ART_THUMB_DP = 80
+private const val ART_THUMB_MAX_PX = 240
 
 private const val DEFAULT_WIDE_DP = 320
-private const val DEFAULT_COVER_DP = 160
-private const val COMPACT_WAVE_OVERHEAD_DP = 236
-private const val EXPANDED_WAVE_OVERHEAD_DP = 100
-private const val COVER_WAVE_OVERHEAD_DP = 20
+private const val DEFAULT_EXPANDED_H_DP = 180
+private const val DEFAULT_COVER_DP = 165
+
+// Responsive size breakpoints for RemoteViews size mapping (API 31+) and fallback below.
+private const val COMPACT_NARROW_W_DP = 220f
+private const val COMPACT_FULL_MIN_W_DP = 280
+private const val COMPACT_H_DP = 100f
+private const val EXPANDED_SHORT_W_DP = 220f
+private const val EXPANDED_SHORT_H_DP = 140f
+private const val EXPANDED_FULL_W_DP = 250f
+private const val EXPANDED_FULL_MIN_H_DP = 180
+private const val COVER_SMALL_DP = 120f
+private const val COVER_FULL_MIN_DP = 165
+
+// Derived from widget_compact.xml: root padding (12+12) + art (72) + middle padding (12+8) +
+// play (48) + next margin/width (8+48) = 220dp.
+private const val COMPACT_WAVE_OVERHEAD_DP = 24 + 72 + 20 + 48 + 56
+// Derived from widget_compact_narrow.xml: root padding (12+12) + art (64) + middle padding (12+8) + play (48) = 156dp.
+private const val COMPACT_NARROW_WAVE_OVERHEAD_DP = 24 + 64 + 20 + 48
+// Derived from widget_expanded.xml: root padding (16+16) + elapsed/margins/duration (34+8+8+34) = 116dp.
+private const val EXPANDED_WAVE_OVERHEAD_DP = 32 + 84
+// Derived from widget_expanded_short.xml: root padding (12+12) + elapsed/margins/duration (34+8+8+34) = 108dp.
+private const val EXPANDED_SHORT_WAVE_OVERHEAD_DP = 24 + 84
+// Derived from widget_cover.xml: root padding (16+16) = 32dp.
+private const val COVER_WAVE_OVERHEAD_DP = 32
+
+private val FEAT_CLAUSE_REGEX = Regex("""(?i)\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring)\s+([^\)\]]+)[\)\]]""")
+private val FEAT_SPLIT_REGEX = Regex("""(?i)\s*(?:,|&|;|\band\b|\bx\b)\s*""")
+
+/**
+ * Strips `(feat. X)` / `[ft. X]` / `(featuring X)` from [title] only when every featured artist
+ * in `X` already appears in [artist] (case-insensitive).
+ */
+internal fun cleanWidgetTitle(title: String, artist: String): String {
+    if (title.isBlank() || artist.isBlank()) return title
+    val cleaned = FEAT_CLAUSE_REGEX.replace(title) { match ->
+        val featured = match.groupValues[1]
+            .split(FEAT_SPLIT_REGEX)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (featured.isNotEmpty() && featured.all { artist.contains(it, ignoreCase = true) }) {
+            ""
+        } else {
+            match.value
+        }
+    }.trim()
+    return cleaned.ifEmpty { title }
+}
+
+/**
+ * Resolves a reliable track duration in ms when `player.duration` is unset (e.g. a restored queue
+ * before `prepare()`). Falls back to `MediaMetadata.durationMs`, and only keeps the stored
+ * duration when it belongs to the same `mediaId`.
+ */
+internal fun resolveDurationMs(
+    playerDurationMs: Long,
+    metadataDurationMs: Long?,
+    storedMediaId: String?,
+    currentMediaId: String?,
+    storedDurationMs: Long,
+): Long = when {
+    playerDurationMs > 0L && playerDurationMs != C.TIME_UNSET -> playerDurationMs
+    metadataDurationMs != null && metadataDurationMs > 0L && metadataDurationMs != C.TIME_UNSET -> metadataDurationMs
+    currentMediaId != null && currentMediaId == storedMediaId && storedDurationMs > 0L -> storedDurationMs
+    else -> 0L
+}
+
+/** Largest power-of-two sample size that keeps the decoded image at or above [targetMaxPx]. */
+internal fun computeInSampleSize(srcWidth: Int, srcHeight: Int, targetMaxPx: Int): Int {
+    var sampleSize = 1
+    var halfW = srcWidth / 2
+    var halfH = srcHeight / 2
+    while (halfW / sampleSize >= targetMaxPx && halfH / sampleSize >= targetMaxPx) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
 
 private const val COVER_TITLE_COLOR = 0xFFFFFFFF.toInt()
 private const val COVER_ARTIST_COLOR = 0xD9FFFFFF.toInt()

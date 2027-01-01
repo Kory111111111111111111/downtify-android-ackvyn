@@ -45,11 +45,12 @@ class WidgetCoverThemeTest {
             val fullBleed = WidgetCoverTheme.renderFullBleedCover(
                 artwork = blueCover,
                 palette = bluePalette,
-                sizePx = 200,
+                widthPx = 320,
+                heightPx = 160,
                 cornerRadiusPx = 28f,
             )
-            assertEquals(200, fullBleed.width)
-            assertEquals(200, fullBleed.height)
+            assertEquals(320, fullBleed.width)
+            assertEquals(160, fullBleed.height)
             fullBleed.recycle()
         } finally {
             redCover.recycle()
