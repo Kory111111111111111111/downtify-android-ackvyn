@@ -179,4 +179,59 @@ class DownloadsScreenTest {
         }
         compose.onNodeWithText("Downloading 4 of 6 · not enough space").assertExists()
     }
+
+    @Test
+    fun serverTabShowsAppTasksWithMixRetryAndPendingAdds() {
+        var retriedMix: String? = null
+        var dismissedMix: String? = null
+        val failedMix = com.henriquesebastiao.downtify.core.data.mixes.SavedMix(
+            id = "mix-1",
+            state = com.henriquesebastiao.downtify.core.data.mixes.MixSaveState(
+                name = "Late Night Mix",
+                songs = listOf("{}", "{}"),
+                error = com.henriquesebastiao.downtify.core.data.mixes.MixSaveError.Unavailable,
+            ),
+        )
+        val pendingAdd = PendingPlaylistAddItem(
+            playlistName = "CHILLIN (Editable)",
+            playlistTitle = "CHILLIN",
+            song = com.henriquesebastiao.downtify.core.model.RemoteSong(
+                id = "yt-1",
+                title = "Queued Track",
+                artists = listOf("Queued Artist"),
+                album = "",
+                coverUrl = "",
+                durationSeconds = 180,
+                url = "",
+                source = com.henriquesebastiao.downtify.core.model.CatalogSource.YouTube,
+                previewUrl = "",
+                year = "",
+                raw = "{}",
+            ),
+        )
+        compose.setContent {
+            DowntifyTheme {
+                DownloadsScreen(
+                    state().copy(
+                        tab = DownloadsTab.Server,
+                        mixSaves = listOf(failedMix),
+                        pendingPlaylistAdds = listOf(pendingAdd),
+                    ),
+                    onKeepLiked = {},
+                    onOpen = {},
+                    onRemove = {},
+                    onRetryMixSave = { retriedMix = it },
+                    onDismissMixSave = { dismissedMix = it },
+                )
+            }
+        }
+        compose.onNodeWithText("App tasks").assertExists()
+        compose.onNodeWithText("Late Night Mix").assertExists()
+        compose.onNodeWithText("Queued Track").assertExists()
+        compose.onNodeWithText("Queued Artist · Adding to CHILLIN").assertExists()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals("mix-1", retriedMix)
+        compose.onNodeWithText("Dismiss").performClick()
+        assertEquals("mix-1", dismissedMix)
+    }
 }

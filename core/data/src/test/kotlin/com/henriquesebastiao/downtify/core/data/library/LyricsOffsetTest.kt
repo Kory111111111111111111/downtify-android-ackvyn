@@ -30,7 +30,8 @@ class LyricsOffsetTest {
             .build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
-            val repository = LibraryRepository(database, mockk(), mockk(), mockk(), scope)
+            val repository =
+                LibraryRepository(database, mockk(), mockk(relaxed = true), mockk(), scope, mockk(relaxed = true))
             assertEquals(0L, repository.lyricsOffset("a").first())
 
             // Quick presses, all at once: none is lost.

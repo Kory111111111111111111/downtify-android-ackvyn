@@ -30,11 +30,47 @@ class LibrarySnapshotsTest {
         every { db.tracks().observeAll() } returns flowOf(listOf(row), listOf(row), listOf(changed))
         every { db.playlists().observeAll() } returns flowOf(emptyList())
         every { db.likes().observeIds() } returns flowOf(emptyList())
-        val repository = LibraryRepository(db, mockk(), mockk(), mockk(), backgroundScope)
+        val repository =
+            LibraryRepository(db, mockk(), mockk(relaxed = true), mockk(), backgroundScope, mockk(relaxed = true))
 
         val latest = repository.library.filterNotNull().first { it.tracks.single().title == "Changed" }
 
         assertEquals("Changed", latest.tracks.single().title)
         verify(exactly = 1) { row.toModel() }
+    }
+
+    @Test
+    fun `pendingSuggestions marks deduplicates and clears per playlist`() = runTest {
+        val db = mockk<DowntifyDatabase>()
+        every { db.tracks().observeAll() } returns flowOf(emptyList())
+        every { db.playlists().observeAll() } returns flowOf(emptyList())
+        every { db.likes().observeIds() } returns flowOf(emptyList())
+        val repository =
+            LibraryRepository(db, mockk(), mockk(relaxed = true), mockk(), backgroundScope, mockk(relaxed = true))
+        val song = com.henriquesebastiao.downtify.core.model.RemoteSong(
+            id = "s1",
+            title = "Song",
+            artists = listOf("Artist"),
+            album = "",
+            coverUrl = "",
+            durationSeconds = 180,
+            url = "",
+            source = com.henriquesebastiao.downtify.core.model.CatalogSource.YouTube,
+            previewUrl = "",
+            year = "",
+            raw = "{}",
+        )
+
+        repository.markSuggestionPending("Mix", song)
+        repository.markSuggestionPending("Mix", song)
+        assertEquals(setOf("s1"), repository.pendingSuggestionIds("Mix"))
+        assertEquals(listOf(song), repository.observePendingSuggestions("Mix").first())
+
+        repository.clearSuggestionPending("Mix", "s1")
+        assertEquals(emptySet<String>(), repository.pendingSuggestionIds("Mix"))
+        assertEquals(
+            emptyList<com.henriquesebastiao.downtify.core.model.RemoteSong>(),
+            repository.observePendingSuggestions("Mix").first(),
+        )
     }
 }

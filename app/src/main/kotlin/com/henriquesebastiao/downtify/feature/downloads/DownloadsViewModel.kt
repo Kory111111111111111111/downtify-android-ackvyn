@@ -4,11 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
+import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
+import com.henriquesebastiao.downtify.core.data.mixes.MixSaveRepository
+import com.henriquesebastiao.downtify.core.data.mixes.SavedMix
 import com.henriquesebastiao.downtify.core.data.offline.DownloadActivity
 import com.henriquesebastiao.downtify.core.data.offline.DownloadStopReason
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.model.OfflineProgress
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
+import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.model.ServerJob
 import com.henriquesebastiao.downtify.core.model.ServerJobStatus
 import com.henriquesebastiao.downtify.core.model.ServerQueueSummary
@@ -36,6 +40,8 @@ data class DownloadItem(
 
 enum class DownloadsTab { Phone, Server }
 
+data class PendingPlaylistAddItem(val playlistName: String, val playlistTitle: String, val song: RemoteSong)
+
 data class DownloadsUiState(
     val loading: Boolean = true,
     val tab: DownloadsTab = DownloadsTab.Phone,
@@ -51,28 +57,54 @@ data class DownloadsUiState(
     /** The server's download queue: what's downloading first, then waiting, failed and done. */
     val serverJobs: List<ServerJob> = emptyList(),
     val serverSummary: ServerQueueSummary = ServerQueueSummary(0, "", 0, 0),
-)
+    val mixSaves: List<SavedMix> = emptyList(),
+    val pendingPlaylistAdds: List<PendingPlaylistAddItem> = emptyList(),
+) {
+    val activeAppTasks: Int get() = mixSaves.count { it.state.error == null } + pendingPlaylistAdds.size
+    val failedAppTasks: Int get() = mixSaves.count { it.state.error != null }
+}
 
 @HiltViewModel
 class DownloadsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val offline: OfflineRepository,
     private val queue: ServerQueueRepository,
+    private val library: LibraryRepository,
+    private val mixSaveRepo: MixSaveRepository,
 ) : ViewModel() {
     private val tab = savedState.getStateFlow(KEY_TAB, DownloadsTab.Phone.name)
 
+    private val appTasks = combine(
+        mixSaveRepo.saves,
+        library.allPendingSuggestions,
+        library.playlists,
+    ) { saves, pendingByPlaylist, playlists ->
+        val titleByName = playlists.associate { it.name to it.title }
+        val activeMixes = saves.filter { !it.state.complete }
+        val pendingAdds = pendingByPlaylist.flatMap { (name, songs) ->
+            val title = titleByName[name] ?: name
+            songs.map { song -> PendingPlaylistAddItem(name, title, song) }
+        }
+        activeMixes to pendingAdds
+    }
+
     val uiState: StateFlow<DownloadsUiState> = combine(
-        offline.state.filterNotNull(),
-        offline.activity.onStart { emit(DownloadActivity.Idle) },
-        offline.stopReason,
+        combine(
+            offline.state.filterNotNull(),
+            offline.activity.onStart { emit(DownloadActivity.Idle) },
+            offline.stopReason,
+        ) { state, activity, stopReason -> Triple(state, activity, stopReason) },
         queue.jobs,
         tab,
-    ) { state, activity, stopReason, jobs, tab ->
+        appTasks,
+    ) { (state, activity, stopReason), jobs, tab, (activeMixes, pendingAdds) ->
         DownloadsUiState(
             loading = false,
             tab = DownloadsTab.entries.firstOrNull { it.name == tab } ?: DownloadsTab.Phone,
             serverJobs = jobs.values.sortedBy { STATUS_ORDER.indexOf(it.status) },
             serverSummary = ServerQueueSummary.of(jobs.values.toList()),
+            mixSaves = activeMixes,
+            pendingPlaylistAdds = pendingAdds,
             usedBytes = state.usedBytes + offline.partialBytes(),
             limitBytes = state.limitBytes,
             freeBytes = offline.freeBytes(),
@@ -96,6 +128,15 @@ class DownloadsViewModel @Inject constructor(
 
     fun selectTab(value: DownloadsTab) {
         savedState[KEY_TAB] = value.name
+        if (value == DownloadsTab.Server) viewModelScope.launch { queue.refresh() }
+    }
+
+    fun retryMixSave(id: String) {
+        viewModelScope.launch { mixSaveRepo.retry(id) }
+    }
+
+    fun dismissMixSave(id: String) {
+        viewModelScope.launch { mixSaveRepo.forget(id) }
     }
 
     fun setKeepLiked(keep: Boolean) {

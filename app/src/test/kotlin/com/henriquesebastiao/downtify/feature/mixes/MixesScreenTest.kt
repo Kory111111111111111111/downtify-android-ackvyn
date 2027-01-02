@@ -115,4 +115,29 @@ class MixesScreenTest {
                 "Update Downtify to use saved mixes.",
         ).assertIsDisplayed()
     }
+
+    @Test
+    fun quickMixPresetTriggersGeneration() {
+        var pickedId: String? = null
+        val preset = MixPreset(
+            id = "heavy-rotation",
+            title = "Heavy Rotation",
+            subtitle = "From tracks you play most",
+            seeds = listOf("Artist" to "Song"),
+        )
+        compose.setContent {
+            DowntifyTheme {
+                MixesScreen(
+                    MixesUiState(supported = true, presets = listOf(preset)),
+                    "",
+                    "",
+                    "",
+                    MixesActions(onGeneratePreset = { pickedId = it.id }),
+                )
+            }
+        }
+        compose.onNodeWithText("Made for you").assertIsDisplayed()
+        compose.onNodeWithText("Heavy Rotation").performClick()
+        assertEquals("heavy-rotation", pickedId)
+    }
 }

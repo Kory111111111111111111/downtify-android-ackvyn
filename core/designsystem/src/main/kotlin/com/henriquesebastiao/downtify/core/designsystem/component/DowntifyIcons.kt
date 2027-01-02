@@ -180,6 +180,8 @@ object DowntifyIcons {
 
     @DrawableRes val Copy = R.drawable.ic_content_copy
 
+    @DrawableRes val Edit = R.drawable.ic_edit
+
     @DrawableRes val OpenInNew = R.drawable.ic_open_in_new
 
     @DrawableRes val Coffee = R.drawable.ic_coffee

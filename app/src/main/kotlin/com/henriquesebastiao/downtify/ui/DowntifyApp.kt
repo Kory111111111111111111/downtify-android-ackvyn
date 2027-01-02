@@ -468,7 +468,15 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             CollectionRoute(onArtist = toArtist, onAlbum = toAlbum)
         }
         composable<PlaylistRoute> {
-            CollectionRoute(onArtist = toArtist, onAlbum = toAlbum)
+            CollectionRoute(
+                onArtist = toArtist,
+                onAlbum = toAlbum,
+                onOpenPlaylist = { name ->
+                    navController.navigate(PlaylistRoute(name)) {
+                        popUpTo<PlaylistRoute> { inclusive = true }
+                    }
+                },
+            )
         }
         composable<LikedRoute> {
             CollectionRoute(onArtist = toArtist, onAlbum = toAlbum)

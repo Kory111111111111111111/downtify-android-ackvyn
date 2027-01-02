@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -35,12 +38,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +54,7 @@ import com.henriquesebastiao.downtify.core.data.mixes.MixSaveError
 import com.henriquesebastiao.downtify.core.data.mixes.SavedMix
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
+import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.MediaListItem
@@ -57,7 +63,9 @@ import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
+import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.ui.common.GroupTitle
+import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.SkeletonList
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
@@ -76,8 +84,8 @@ fun MixesRoute(
         viewModel.title,
         MixesActions(
             onBack, onOpenPlaylist, viewModel::onNameChange, viewModel::onArtistChange, viewModel::onTitleChange,
-            viewModel::setMode, viewModel::setSize, viewModel::generate, viewModel::toggle,
-            viewModel::save, viewModel::retry, viewModel::forget,
+            viewModel::setMode, viewModel::setSize, viewModel::generate, viewModel::generatePreset,
+            viewModel::refreshPresets, viewModel::toggle, viewModel::save, viewModel::retry, viewModel::forget,
         ),
         modifier,
     )
@@ -92,6 +100,8 @@ data class MixesActions(
     val onMode: (MixSeedMode) -> Unit = {},
     val onSize: (Int) -> Unit = {},
     val onGenerate: () -> Unit = {},
+    val onGeneratePreset: (MixPreset) -> Unit = {},
+    val onRefreshPresets: () -> Unit = {},
     val onToggle: (Int) -> Unit = {},
     val onSave: () -> Unit = {},
     val onRetry: (String) -> Unit = {},
@@ -153,7 +163,13 @@ fun MixesScreen(
                         hero = true,
                     )
 
-                    else -> MixGenerator(state, artist, title, actions)
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        if (state.presets.isNotEmpty()) {
+                            MadeForYouSection(state, actions)
+                        }
+                        GroupTitle(stringResource(R.string.mixes_custom_title))
+                        MixGenerator(state, artist, title, actions)
+                    }
                 }
             }
             state.problem?.let { problem ->
@@ -238,6 +254,63 @@ fun MixesScreen(
                         modifier = Modifier.semantics { selected = checked },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MadeForYouSection(state: MixesUiState, actions: MixesActions) {
+    val covers = LocalCoverUrls.current
+    val enabled = !state.generating && !state.saving
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GroupTitle(
+            text = stringResource(R.string.mixes_made_for_you),
+            modifier = Modifier.weight(1f),
+        )
+        CircleButton(
+            icon = DowntifyIcons.Refresh,
+            contentDescription = stringResource(R.string.mixes_refresh_presets),
+            onClick = actions.onRefreshPresets,
+            enabled = enabled && !state.presetsLoading,
+        )
+    }
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        items(state.presets, key = { it.id }) { preset ->
+            val selected = state.activePresetId == preset.id
+            SectionCard(
+                onClick = if (enabled) {
+                    { actions.onGeneratePreset(preset) }
+                } else {
+                    null
+                },
+                hero = selected,
+                modifier = Modifier.width(176.dp),
+            ) {
+                Artwork(
+                    url = covers.track(preset.coverTrackId, ServerUrls.COVER_MEDIUM),
+                    contentDescription = null,
+                    placeholderIcon = DowntifyIcons.Graphic,
+                    modifier = Modifier.fillMaxWidth().height(128.dp),
+                )
+                Text(
+                    text = preset.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = preset.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

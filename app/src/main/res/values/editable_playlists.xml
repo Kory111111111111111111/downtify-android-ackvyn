@@ -1,0 +1,13 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="playlist_make_editable">Edit</string>
+    <string name="playlist_duplicate_failed">Could not convert playlist to editable</string>
+    <string name="playlist_remove_track">Remove from playlist</string>
+    <string name="playlist_remove_track_failed">Could not remove song from playlist</string>
+    <string name="playlist_suggestions_title">Suggested songs</string>
+    <string name="playlist_suggestions_refresh">Refresh suggestions</string>
+    <string name="playlist_suggestions_add">Add to playlist</string>
+    <string name="playlist_suggestions_added">Added to %1$s</string>
+    <string name="playlist_track_downloading">%1$s · Downloading…</string>
+    <string name="playlist_suggestions_queued">Downloading — will add to %1$s when finished</string>
+    <string name="playlist_suggestions_failed">Could not add suggested song</string>
+</resources>

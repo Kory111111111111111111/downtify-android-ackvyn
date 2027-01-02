@@ -1,0 +1,5 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="mixes_made_for_you">Made for you</string>
+    <string name="mixes_refresh_presets">Refresh mixes</string>
+    <string name="mixes_custom_title">Build a custom mix</string>
+</resources>

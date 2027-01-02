@@ -114,6 +114,14 @@
             </intent-filter>
         </activity-alias>
 
+        <receiver
+            android:name=".ui.common.PackageReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- WorkManager is initialised by the Application (Hilt workers). -->
         <provider
             android:name="androidx.startup.InitializationProvider"

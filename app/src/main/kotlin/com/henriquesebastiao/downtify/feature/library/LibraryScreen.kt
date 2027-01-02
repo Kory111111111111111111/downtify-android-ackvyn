@@ -603,9 +603,15 @@ private fun Albums(state: LibraryUiState, navigation: LibraryNavigation) {
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(state.albums, key = { it.id }) { album ->
-                    CoverCard(album.title, albumSubtitle(album), covers.track(album.coverTrackId), {
-                        navigation.onAlbum(album.id)
-                    })
+                    CoverCard(
+                        title = album.title,
+                        subtitle = albumSubtitle(album),
+                        coverUrl = covers.track(album.coverTrackId),
+                        onClick = { navigation.onAlbum(album.id) },
+                        onLongClick = album.artistId.takeIf { it.isNotEmpty() }?.let { id ->
+                            { navigation.onArtist(id) }
+                        },
+                    )
                 }
             }
             Scrollbar(grid)
@@ -614,10 +620,14 @@ private fun Albums(state: LibraryUiState, navigation: LibraryNavigation) {
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = listGap) {
                 items(state.albums, key = { it.id }) { album ->
                     CoverItem(
-                        album.title,
-                        albumSubtitle(album),
-                        covers.track(album.coverTrackId, ServerUrls.COVER_SMALL),
-                        { navigation.onAlbum(album.id) },
+                        title = album.title,
+                        subtitle = albumSubtitle(album),
+                        coverUrl = covers.track(album.coverTrackId, ServerUrls.COVER_SMALL),
+                        onClick = { navigation.onAlbum(album.id) },
+                        onLongClick = album.artistId.takeIf { it.isNotEmpty() }?.let { id ->
+                            { navigation.onArtist(id) }
+                        },
+                        onLongClickLabel = stringResource(R.string.track_go_to_artist),
                     )
                 }
             }
@@ -722,6 +732,9 @@ private fun Playlists(
                         coverUrl = cover(item, 150),
                         onClick = { open(item) },
                         placeholderIcon = placeholder(item),
+                        onLongClick = playlist?.takeIf { it.favoriteSupported }?.let { p ->
+                            { onTogglePlaylistFavorite(p) }
+                        },
                         trailing = if (playlist?.favoriteSupported == true) {
                             {
                                 FilledTonalIconButton(onClick = { onTogglePlaylistFavorite(playlist) }) {

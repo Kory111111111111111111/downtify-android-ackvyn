@@ -208,6 +208,8 @@ fun TrackItem(
         content = color(if (isCurrent) scheme.primaryContainer else scheme.onSurface, "moreContent").value,
     )
     val rowShape = shape
+    var menuOpen by remember { mutableStateOf(false) }
+    val hasMenu = actions != TrackActions()
     val item: @Composable (Modifier) -> Unit = { itemModifier ->
         MediaListItem(
             title = track.displayTitle,
@@ -215,6 +217,12 @@ fun TrackItem(
             // The duration is a technical value: its own line, in tabular figures.
             meta = if (compact) null else formatDuration(track.duration),
             onClick = onClick,
+            onLongClick = if (hasMenu) {
+                { menuOpen = true }
+            } else {
+                null
+            },
+            onLongClickLabel = if (hasMenu) stringResource(R.string.track_more, track.displayTitle) else null,
             active = isCurrent,
             shape = rowShape,
             containerColor = container,
@@ -260,7 +268,14 @@ fun TrackItem(
                         modifier = Modifier.padding(end = Spacing.md),
                     )
                 }
-                TrackMenu(track, isLiked, actions, more)
+                TrackMenu(
+                    track = track,
+                    isLiked = isLiked,
+                    actions = actions,
+                    colors = more,
+                    expanded = menuOpen,
+                    onExpandedChange = { menuOpen = it },
+                )
             },
         )
     }
@@ -383,6 +398,8 @@ fun CoverItem(
     shape: Shape = ListStyle.Separated.shapeOf(0, 1),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     MediaListItem(
         title = title,
@@ -390,6 +407,8 @@ fun CoverItem(
         subtitleLines = subtitleLines,
         meta = meta,
         onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
         active = active,
         shape = shape,
         containerColor = containerColor,
@@ -419,6 +438,7 @@ data class TrackActions(
     val onGoToAlbum: ((Track) -> Unit)? = null,
     val onGoToArtist: ((Track) -> Unit)? = null,
     val onFindSimilar: ((artist: String, title: String) -> Unit)? = null,
+    val onRemoveFromPlaylist: ((Track) -> Unit)? = null,
     /** Only for an admin's pairing while the server has the music trash on (see `LocalMoveToTrash`). */
     val onMoveToTrash: ((Track) -> Unit)? = null,
 )
@@ -428,24 +448,30 @@ private data class TrackMenuColors(val container: Color, val content: Color)
 
 /** The track's "more" menu, behind the v3 rows' 48 dp tonal circle. */
 @Composable
-private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, colors: TrackMenuColors) {
+private fun TrackMenu(
+    track: Track,
+    isLiked: Boolean,
+    actions: TrackActions,
+    colors: TrackMenuColors,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+) {
     if (actions == TrackActions()) return
-    var open by remember { mutableStateOf(false) }
     Box {
         CircleButton(
             DowntifyIcons.MoreVert,
             stringResource(R.string.track_more, track.displayTitle),
-            { open = true },
+            { onExpandedChange(true) },
             containerColor = colors.container,
             contentColor = colors.content,
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }) {
             actions.onAddToQueue?.let { add ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.track_add_to_queue)) },
                     leadingIcon = { Icon(painterResource(DowntifyIcons.AddToQueue), contentDescription = null) },
                     onClick = {
-                        open = false
+                        onExpandedChange(false)
                         add(track)
                     },
                 )
@@ -460,7 +486,7 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
                         )
                     },
                     onClick = {
-                        open = false
+                        onExpandedChange(false)
                         toggle(track)
                     },
                 )
@@ -471,7 +497,7 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
                         text = { Text(stringResource(R.string.track_go_to_album)) },
                         leadingIcon = { Icon(painterResource(DowntifyIcons.Album), contentDescription = null) },
                         onClick = {
-                            open = false
+                            onExpandedChange(false)
                             go(track)
                         },
                     )
@@ -483,7 +509,7 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
                         text = { Text(stringResource(R.string.track_go_to_artist)) },
                         leadingIcon = { Icon(painterResource(DowntifyIcons.Artist), contentDescription = null) },
                         onClick = {
-                            open = false
+                            onExpandedChange(false)
                             go(track)
                         },
                     )
@@ -495,11 +521,21 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
                         text = { Text(stringResource(R.string.similar_find)) },
                         leadingIcon = { Icon(painterResource(DowntifyIcons.Explore), contentDescription = null) },
                         onClick = {
-                            open = false
+                            onExpandedChange(false)
                             find(track.displayArtist, track.displayTitle)
                         },
                     )
                 }
+            }
+            actions.onRemoveFromPlaylist?.let { remove ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_remove_track)) },
+                    leadingIcon = { Icon(painterResource(DowntifyIcons.Remove), contentDescription = null) },
+                    onClick = {
+                        onExpandedChange(false)
+                        remove(track)
+                    },
+                )
             }
             actions.onMoveToTrash?.let { move ->
                 val danger = MaterialTheme.colorScheme.error
@@ -508,7 +544,7 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
                     leadingIcon = { Icon(painterResource(DowntifyIcons.Delete), contentDescription = null) },
                     colors = MenuDefaults.itemColors(textColor = danger, leadingIconColor = danger),
                     onClick = {
-                        open = false
+                        onExpandedChange(false)
                         move(track)
                     },
                 )

@@ -2,6 +2,11 @@ package com.henriquesebastiao.downtify.core.data.library
 
 import android.util.Log
 import android.util.LruCache
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room.withTransaction
 import com.henriquesebastiao.downtify.core.data.db.DowntifyDatabase
 import com.henriquesebastiao.downtify.core.data.db.LikeEntity
@@ -15,6 +20,7 @@ import com.henriquesebastiao.downtify.core.data.sync.SyncOutcome
 import com.henriquesebastiao.downtify.core.model.Lyrics
 import com.henriquesebastiao.downtify.core.model.LyricsTiming
 import com.henriquesebastiao.downtify.core.model.Playlist
+import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.DowntifyApi
 import com.henriquesebastiao.downtify.core.network.dto.CreatePlaylistRequest
@@ -33,13 +39,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 
 sealed interface SyncStatus {
@@ -50,7 +63,7 @@ sealed interface SyncStatus {
 
 /** The synced library, playlists and likes, and keeping them in step with the server. */
 // Server calls here fail soft: any error leaves the local library as it was.
-@Suppress("TooGenericExceptionCaught")
+@Suppress("TooGenericExceptionCaught", "TooManyFunctions")
 @Singleton
 class LibraryRepository @Inject constructor(
     private val db: DowntifyDatabase,
@@ -58,6 +71,7 @@ class LibraryRepository @Inject constructor(
     private val sessions: SessionStore,
     private val apis: ApiFactory,
     @ApplicationScope scope: CoroutineScope,
+    private val prefs: DataStore<Preferences>,
 ) {
     /** Null until the database was read once. */
     val library: StateFlow<LibrarySnapshot?> = db.tracks().observeAll()
@@ -66,10 +80,19 @@ class LibraryRepository @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    val playlists: StateFlow<List<Playlist>> = db.playlists().observeAll()
-        .distinctUntilChanged()
-        .map { rows -> rows.map { it.toModel() } }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    private val convertedPlaylists = combine(
+        prefs.data.catch { emit(emptyPreferences()) },
+        sessions.session.map { it?.cacheOwner }.distinctUntilChanged(),
+    ) { preferences, owner ->
+        if (owner == null) emptyList() else decodeConversions(preferences[conversionKey(owner)])
+    }.distinctUntilChanged()
+
+    val playlists: StateFlow<List<Playlist>> = combine(
+        db.playlists().observeAll().distinctUntilChanged(),
+        convertedPlaylists,
+    ) { rows, conversions ->
+        applyConversions(rows.map { it.toModel() }, conversions)
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Liked track ids, most recently liked first. */
     val likedIds: StateFlow<List<String>> = db.likes().observeIds()
@@ -80,6 +103,8 @@ class LibraryRepository @Inject constructor(
     val syncStatus: StateFlow<SyncStatus> = status.asStateFlow()
     private val successful = MutableStateFlow(0L)
     val successfulSync: StateFlow<Long> = successful.asStateFlow()
+    private val pendingSuggestions = MutableStateFlow<Map<String, List<RemoteSong>>>(emptyMap())
+    val allPendingSuggestions: Flow<Map<String, List<RemoteSong>>> = pendingSuggestions.asStateFlow()
 
     private val lyricsCache = LruCache<String, Lyrics>(LYRICS_CACHE_SIZE)
     private val syncLock = Mutex()
@@ -172,6 +197,124 @@ class LibraryRepository @Inject constructor(
             Result.failure(error)
         }
     }
+
+    /**
+     * Converts a tracked [sourcePlaylist] into an editable manual playlist on the server while
+     * preserving [sourcePlaylist] as the tracked source playlist, and maps it locally so the user
+     * sees the exact same playlist name.
+     */
+    suspend fun convertTrackedToEditable(sourcePlaylist: Playlist): Result<String> {
+        val session = sessions.current ?: return Result.failure(IllegalStateException("Not paired"))
+        val api = apis.create(session.baseUrl)
+        val existingNames = db.playlists().observeAll().first().mapTo(mutableSetOf()) { it.name.lowercase() }
+        val backendName = uniqueEditableName(sourcePlaylist.name, existingNames)
+        return try {
+            val created = api.createPlaylist(CreatePlaylistRequest(backendName)).name.ifBlank { backendName }
+            if (sourcePlaylist.trackIds.isNotEmpty()) {
+                api.editPlaylistTracks(PlaylistTracksRequest(name = created, add = sourcePlaylist.trackIds))
+            }
+            if (sourcePlaylist.favorite) {
+                runCatching { api.setPlaylistFavorite(PlaylistFavoriteRequest(created, true)) }
+            }
+            saveConversion(
+                owner = session.cacheOwner,
+                conversion = ConvertedPlaylist(
+                    sourceName = sourcePlaylist.name,
+                    editableName = created,
+                    displayTitle = sourcePlaylist.title,
+                ),
+            )
+            runCatching { refreshPlaylists(api, session.cacheOwner) }
+            Result.success(created)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not convert playlist ${sourcePlaylist.name} to editable", error)
+            Result.failure(error)
+        }
+    }
+
+    private fun uniqueEditableName(baseName: String, existingLower: Set<String>): String {
+        val first = "$baseName (Editable)"
+        if (first.lowercase() !in existingLower) return first
+        var suffix = 2
+        while ("$baseName (Editable $suffix)".lowercase() in existingLower) suffix++
+        return "$baseName (Editable $suffix)"
+    }
+
+    private suspend fun saveConversion(owner: String, conversion: ConvertedPlaylist) {
+        prefs.edit { preferences ->
+            val key = conversionKey(owner)
+            val current = decodeConversions(preferences[key])
+                .filterNot { it.sourceName == conversion.sourceName || it.editableName == conversion.editableName }
+            preferences[key] = json.encodeToString(current + conversion)
+        }
+    }
+
+    private fun applyConversions(list: List<Playlist>, conversions: List<ConvertedPlaylist>): List<Playlist> {
+        if (conversions.isEmpty()) return list
+        val names = list.mapTo(mutableSetOf()) { it.name }
+        val active = conversions.filter { it.sourceName in names && it.editableName in names }
+        if (active.isEmpty()) return list
+        val hiddenSources = active.mapTo(mutableSetOf()) { it.sourceName }
+        val displayByEditable = active.associate { it.editableName to it.displayTitle }
+        return list.mapNotNull { playlist ->
+            when {
+                playlist.name in hiddenSources -> null
+
+                playlist.name in displayByEditable ->
+                    playlist.copy(displayName = displayByEditable.getValue(playlist.name))
+
+                else -> playlist
+            }
+        }
+    }
+
+    private fun conversionKey(owner: String) = stringPreferencesKey("converted_playlists_$owner")
+
+    private fun decodeConversions(raw: String?): List<ConvertedPlaylist> = if (raw.isNullOrBlank()) {
+        emptyList()
+    } else {
+        runCatching { json.decodeFromString<List<ConvertedPlaylist>>(raw) }.getOrDefault(emptyList())
+    }
+
+    /** Removes [trackId] from a manual playlist. */
+    suspend fun removeTrackFromPlaylist(name: String, trackId: String): Result<Boolean> {
+        val session = sessions.current ?: return Result.failure(IllegalStateException("Not paired"))
+        val api = apis.create(session.baseUrl)
+        return try {
+            api.editPlaylistTracks(PlaylistTracksRequest(name = name, remove = listOf(trackId)))
+            runCatching { refreshPlaylists(api, session.cacheOwner) }
+            Result.success(true)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not remove track $trackId from playlist $name", error)
+            Result.failure(error)
+        }
+    }
+
+    /** Tracks suggested songs currently downloading for [playlistName] so the UI shows them pending. */
+    fun markSuggestionPending(playlistName: String, song: RemoteSong) {
+        pendingSuggestions.update { all ->
+            val current = all[playlistName].orEmpty()
+            if (current.any { it.id == song.id }) all else all + (playlistName to (current + song))
+        }
+    }
+
+    fun clearSuggestionPending(playlistName: String, songId: String) {
+        pendingSuggestions.update { all ->
+            val current = all[playlistName] ?: return@update all
+            val updated = current.filterNot { it.id == songId }
+            if (updated.isEmpty()) all - playlistName else all + (playlistName to updated)
+        }
+    }
+
+    fun observePendingSuggestions(playlistName: String): Flow<List<RemoteSong>> =
+        pendingSuggestions.map { it[playlistName].orEmpty() }.distinctUntilChanged()
+
+    fun pendingSuggestionIds(playlistName: String): Set<String> =
+        pendingSuggestions.value[playlistName].orEmpty().mapTo(mutableSetOf()) { it.id }
 
     /** Likes or unlikes [trackId] here at once, then on the server; undone if the server says no. */
     suspend fun setLiked(trackId: String, liked: Boolean): Boolean = likesLock.withLock {
@@ -284,5 +427,9 @@ class LibraryRepository @Inject constructor(
         const val TAG = "LibraryRepository"
         const val HTTP_NOT_MODIFIED = 304
         const val LYRICS_CACHE_SIZE = 32
+        private val json = Json { ignoreUnknownKeys = true }
     }
 }
+
+@Serializable
+private data class ConvertedPlaylist(val sourceName: String, val editableName: String, val displayTitle: String)

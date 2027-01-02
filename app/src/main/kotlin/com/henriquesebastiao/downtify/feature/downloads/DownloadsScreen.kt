@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.data.mixes.SavedMix
 import com.henriquesebastiao.downtify.core.data.offline.DownloadActivity
 import com.henriquesebastiao.downtify.core.data.offline.DownloadStopReason
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
@@ -106,6 +108,8 @@ fun DownloadsRoute(
         onRemove = viewModel::remove,
         onRetry = viewModel::retry,
         onTab = viewModel::selectTab,
+        onRetryMixSave = viewModel::retryMixSave,
+        onDismissMixSave = viewModel::dismissMixSave,
         onBack = onBack,
         modifier = modifier,
     )
@@ -125,6 +129,8 @@ fun DownloadsScreen(
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {},
     onTab: (DownloadsTab) -> Unit = {},
+    onRetryMixSave: (String) -> Unit = {},
+    onDismissMixSave: (String) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -148,7 +154,7 @@ fun DownloadsScreen(
         ) {
             item(key = "tabs") { Tabs(state.tab, onTab) }
             if (state.tab == DownloadsTab.Server) {
-                serverTab(state)
+                serverTab(state, onRetryMixSave, onDismissMixSave)
                 return@LazyColumn
             }
             item(key = "storage") { StorageCard(state, Modifier.padding(horizontal = Spacing.screen)) }
@@ -197,7 +203,7 @@ fun DownloadsScreen(
                     DownloadRow(item, state, onOpen = { onOpen(item) }, onRemove = { onRemove(item) })
                 }
             }
-            if (state.serverSummary.active > 0) {
+            if (state.serverSummary.active > 0 || state.activeAppTasks > 0 || state.failedAppTasks > 0) {
                 item(key = "server-card") { ServerCard(state, onClick = { onTab(DownloadsTab.Server) }) }
             }
         }
@@ -246,7 +252,12 @@ private fun ServerCard(state: DownloadsUiState, onClick: () -> Unit) {
             Icon(painterResource(DowntifyIcons.Server), contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
-                    pluralStringResource(R.plurals.downloads_server_card, summary.active, summary.active),
+                    if (summary.active > 0) {
+                        pluralStringResource(R.plurals.downloads_server_card, summary.active, summary.active)
+                    } else {
+                        val totalTasks = state.activeAppTasks + state.failedAppTasks
+                        pluralStringResource(R.plurals.downloads_app_tasks_card, totalTasks, totalTasks)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                 )
                 if (summary.currentAlbum.isNotBlank() && summary.currentAlbumTotal > 1) {
@@ -268,8 +279,13 @@ private fun ServerCard(state: DownloadsUiState, onClick: () -> Unit) {
     }
 }
 
-private fun LazyListScope.serverTab(state: DownloadsUiState) {
-    if (state.serverJobs.isEmpty()) {
+private fun LazyListScope.serverTab(
+    state: DownloadsUiState,
+    onRetryMixSave: (String) -> Unit,
+    onDismissMixSave: (String) -> Unit,
+) {
+    val hasAppTasks = state.mixSaves.isNotEmpty() || state.pendingPlaylistAdds.isNotEmpty()
+    if (!hasAppTasks && state.serverJobs.isEmpty()) {
         item(key = "server-empty") {
             EmptyState(
                 icon = DowntifyIcons.Server,
@@ -280,18 +296,115 @@ private fun LazyListScope.serverTab(state: DownloadsUiState) {
         }
         return
     }
-    if (state.serverSummary.active > 0) {
-        item(key = "server-summary") {
-            SectionTitle(
-                pluralStringResource(
-                    R.plurals.downloads_server_card,
-                    state.serverSummary.active,
-                    state.serverSummary.active,
-                ),
+    if (hasAppTasks) {
+        item(key = "app-tasks-header") { SectionTitle(stringResource(R.string.downloads_app_tasks)) }
+        items(state.mixSaves, key = { "mix:${it.id}" }) { mix ->
+            MixSaveTaskRow(
+                mix = mix,
+                onRetry = { onRetryMixSave(mix.id) },
+                onDismiss = { onDismissMixSave(mix.id) },
             )
         }
+        items(state.pendingPlaylistAdds, key = { "add:${it.playlistName}:${it.song.id}" }) { item ->
+            PendingPlaylistAddRow(item)
+        }
     }
-    items(state.serverJobs, key = { "job:${it.songId}" }) { job -> ServerJobRow(job) }
+    if (state.serverJobs.isNotEmpty()) {
+        if (state.serverSummary.active > 0) {
+            item(key = "server-summary") {
+                SectionTitle(
+                    pluralStringResource(
+                        R.plurals.downloads_server_card,
+                        state.serverSummary.active,
+                        state.serverSummary.active,
+                    ),
+                )
+            }
+        } else if (hasAppTasks) {
+            item(key = "server-queue-header") { SectionTitle(stringResource(R.string.downloads_server_queue_title)) }
+        }
+        items(state.serverJobs, key = { "job:${it.songId}" }) { job -> ServerJobRow(job) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MixSaveTaskRow(mix: SavedMix, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    val total = mix.state.songs.size.coerceAtLeast(1)
+    val added = mix.state.added.size.coerceIn(0, total)
+    val failed = mix.state.error != null
+    MediaListItem(
+        title = mix.state.name,
+        subtitle = if (failed) {
+            stringResource(R.string.downloads_mix_failed)
+        } else {
+            stringResource(R.string.downloads_mix_saving, added, total)
+        },
+        onClick = {},
+        leading = {
+            Artwork(
+                url = null,
+                contentDescription = null,
+                placeholderIcon = DowntifyIcons.Playlist,
+                modifier = Modifier.size(COVER),
+            )
+        },
+        supportingLeading = if (failed) {
+            {
+                Icon(
+                    painterResource(DowntifyIcons.Error),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(end = 6.dp).size(16.dp),
+                )
+            }
+        } else {
+            null
+        },
+        extra = if (!failed) {
+            {
+                LinearWavyProgressIndicator(
+                    progress = { added.toFloat() / total },
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs, end = Spacing.sm),
+                )
+            }
+        } else {
+            null
+        },
+        trailing = if (failed) {
+            {
+                Row {
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_dismiss)) }
+                }
+            }
+        } else {
+            null
+        },
+        modifier = Modifier.padding(horizontal = Spacing.screen),
+    )
+}
+
+@Composable
+private fun PendingPlaylistAddRow(item: PendingPlaylistAddItem) {
+    MediaListItem(
+        title = item.song.title,
+        subtitle = stringResource(R.string.downloads_playlist_adding, item.song.artist, item.playlistTitle),
+        onClick = {},
+        leading = {
+            Artwork(
+                url = item.song.coverUrl.ifBlank { null },
+                contentDescription = null,
+                modifier = Modifier.size(COVER),
+            )
+        },
+        trailing = {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            }
+        },
+        modifier = Modifier.padding(horizontal = Spacing.screen),
+    )
 }
 
 /** A song the server is fetching: its progress as a wavy bar (a long wait), its place in line. */
